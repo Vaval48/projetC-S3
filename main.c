@@ -9,18 +9,18 @@
 #include "logiques_metiers/logique.h"
 
 int main(){
-    Robot * listeRobot = creationListeRobot(fopen("scenarios/erreurs/e5_robot_sur_mur/robots.csv","r"));
+    Robot * listeRobot = creationListeRobot(fopen("scenarios/erreurs/e6_dimensions_fausses/robots.csv","r"));
     Commande * listeCommande = creationListeCommande(fopen("scenarios/01_exemple/commandes.csv","r"));
     afficheListeRobot(listeRobot);
     afficherListeCommandes(listeCommande);
 
     int longueur, largeur;
-    char * carte = creationListeCarte(fopen("scenarios/erreurs/e5_robot_sur_mur/carte.txt","r"), &longueur, &largeur);
+    char * carte = creationListeCarte(fopen("scenarios/erreurs/e6_dimensions_fausses/carte.txt","r"), &longueur, &largeur);
     if (carte == NULL){
         return 1;
     }
 
-    // simulation sur 50 ticks
+    // simulation sur 20 ticks
     simulationRobots(carte, listeRobot, longueur, largeur, 50);
 
     free(carte);
