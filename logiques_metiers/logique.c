@@ -62,7 +62,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, int longueurCarte
     }
 }
 
-void simulationRobots(const char * carteOrigine, Robot * listeRobots, int longueurCarte, int largeurCarte, int tickMax){
+void simulationRobots(const char * carteOrigine, Robot * listeRobots, int longueurCarte, int largeurCarte, int tickMax, float vitesse){
     int taille = longueurCarte * largeurCarte;
     char * copie = malloc(taille);
     if (copie == NULL){
@@ -79,7 +79,7 @@ void simulationRobots(const char * carteOrigine, Robot * listeRobots, int longue
         printf("\n");
 
         deplacementRobot(carteOrigine, listeRobots, longueurCarte, largeurCarte);
-        sleep(1);
+        sleep(vitesse);
     }
 
     free(copie);

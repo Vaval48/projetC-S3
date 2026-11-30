@@ -9,6 +9,11 @@
 #include "logiques_metiers/logique.h"
 
 int main(){
+    float vitesse= 0;
+    while (vitesse < 0.5 || vitesse > 10){
+        printf("Entrez la vitesse de simulation entre 0.5 et 10 (en ticks par seconde) : ");
+        scanf("%f", &vitesse);
+    }
     Robot * listeRobot = creationListeRobot(fopen("scenarios/erreurs/e6_dimensions_fausses/robots.csv","r"));
     Commande * listeCommande = creationListeCommande(fopen("scenarios/01_exemple/commandes.csv","r"));
     afficheListeRobot(listeRobot);
@@ -21,7 +26,7 @@ int main(){
     }
 
     // simulation sur 20 ticks
-    simulationRobots(carte, listeRobot, longueur, largeur, 50);
+    simulationRobots(carte, listeRobot, longueur, largeur, 50,vitesse);
 
     free(carte);
     libereListeCommandes(listeCommande);
