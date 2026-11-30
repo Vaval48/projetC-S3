@@ -1,5 +1,7 @@
 #include "donnees/robot/robot.h"
 #include "donnees/carte/carte.h"
+#include <string.h>
+#include <unistd.h>
 //a utiliser sur des copies de carte , on veut garder la carte d'origine pour ne pas écraser de caractères des couloirs//
 char * ajoutDesRobotsCarte(char * carte, Robot * listeRobots, int longueurCarte, int largeurCarte){
     if (carte == NULL){
@@ -74,6 +76,8 @@ void simulationRobots(const char * carteOrigine, Robot * listeRobots, int longue
         printf("\n");
 
         deplacementRobot(carteOrigine, listeRobots, longueurCarte, largeurCarte);
+        sleep(1);
+        system("clear");
     }
 
     free(copie);
