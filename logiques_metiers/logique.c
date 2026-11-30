@@ -57,3 +57,26 @@ void deplacementRobot(const char * carte, Robot * listeRobots, int longueurCarte
         r = r->suivant;
     }
 }
+
+void simulationRobots(const char * carteOrigine, Robot * listeRobots, int longueurCarte, int largeurCarte, int tickMax){
+    int taille = longueurCarte * largeurCarte;
+    char * copie = malloc(taille);
+    if (copie == NULL){
+        return;
+    }
+
+    for (int tick = 0; tick < tickMax; tick++){
+        memcpy(copie, carteOrigine, taille);
+
+        ajoutDesRobotsCarte(copie, listeRobots, longueurCarte, largeurCarte);
+        printf("Tick %d\n", tick);
+        affichageCarte(copie, longueurCarte, largeurCarte);
+        printf("\n");
+
+        deplacementRobot(carteOrigine, listeRobots, longueurCarte, largeurCarte);
+    }
+
+    free(copie);
+}
+
+
