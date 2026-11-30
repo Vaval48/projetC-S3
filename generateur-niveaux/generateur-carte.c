@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <time.h>
+#include "generateur-niveaux/generateur-carte.h"
 
 void genererateurCarte(){
     FILE *fic = fopen("../scenarios/carte.txt", "w");

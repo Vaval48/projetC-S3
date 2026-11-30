@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <time.h>
 #include "donnees/robot/robot.h"
+#include "generateur-robot.h"
+
 
 int verificationCase(int x, int y) {
     if (x < 0) //faire generateur-carte.c avant
@@ -39,3 +41,4 @@ void generateurRobot(int nombreRobot) {
     }
     
 }
+
