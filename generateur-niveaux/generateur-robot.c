@@ -1,18 +1,41 @@
 #include <stdlib.h>
+#include <stdio.h>
+#include <time.h>
 #include "donnees/robot/robot.h"
 
-void generateurRobot(int nombreRobot) {
-    char ** listeIdRobot = malloc(sizeof(char *) * nombreRobot);
-    TYPE_ROBOT listeType = malloc(sizeof(TYPE_ROBOT) * nombreRobot);
-    for (int i = 0; i < nombreRobot; i++) {
-        listeIdRobot[i] = malloc(sizeof(char) * 10);
-        int numero = i + 1; // Mettre juste "i" pour commencer à R00
-        listeIdRobot[i][0] = 'R';
-        listeIdRobot[i][1] = '0' + (numero / 10); // Chiffre des dizaines
-        listeIdRobot[i][2] = '0' + (numero % 10); // Chiffre des unités
-        listeIdRobot[i][3] = '\0';                // Fin de la chaîne obligatoire en C
+int verificationCase(int x, int y) {
+    if (x < 0) //faire generateur-carte.c avant
+}
 
-        listeType[i] = rand()%3;
+void generateurRobot(int nombreRobot) {
+    FILE *fic = fopen(" ../scenarios/robots.csv", "w");
+    if (fic == NULL){
+        printf("Erreur lors de la création du fichier\n");
+        return;
+    }
+
+    fprintf(fic, "id;type;x;y;batterie\n");
+    for (int i = 0; i < nombreRobot; i++){
+
+        char id[10];
+        int numero = i + 1;
+        sprintf(id, "R%02d", numero);
+        
+        //Generation aléatoire pour le type de robot
+        TYPE_ROBOT type = rand() % 3;
+        if (type == 2) {
+            type = LOURD;
+        }
+        if (type == 1) {
+            type = STANDARD;
+        }
+        if (type == 0) {
+            type = LEGER;
+        }
+
+        //Generation aléatoire pour les coordonnées du robot
+
+
     }
     
 }

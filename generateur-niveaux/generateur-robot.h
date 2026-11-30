@@ -1,1 +1,2 @@
 void generateurRobot();
+int verificationCase();
