@@ -1,0 +1,1 @@
+void afficheStatsFin(int nbRobots, int nbRobotsBloques, int nbRobotsSortis, int nbTicks);

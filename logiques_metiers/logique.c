@@ -2,6 +2,8 @@
 #include "donnees/carte/carte.h"
 #include <string.h>
 #include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
 //a utiliser sur des copies de carte , on veut garder la carte d'origine pour ne pas écraser de caractères des couloirs//
 char * ajoutDesRobotsCarte(char * carte, Robot * listeRobots, int longueurCarte, int largeurCarte){
     if (carte == NULL){
@@ -71,13 +73,13 @@ void simulationRobots(const char * carteOrigine, Robot * listeRobots, int longue
         memcpy(copie, carteOrigine, taille);
 
         ajoutDesRobotsCarte(copie, listeRobots, longueurCarte, largeurCarte);
+        system("clear");
         printf("Tick %d\n", tick);
         affichageCarte(copie, longueurCarte, largeurCarte);
         printf("\n");
 
         deplacementRobot(carteOrigine, listeRobots, longueurCarte, largeurCarte);
         sleep(1);
-        system("clear");
     }
 
     free(copie);

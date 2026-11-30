@@ -20,7 +20,7 @@ int main(){
         return 1;
     }
 
-    // simulation sur 20 ticks
+    // simulation sur 50 ticks
     simulationRobots(carte, listeRobot, longueur, largeur, 50);
 
     free(carte);
