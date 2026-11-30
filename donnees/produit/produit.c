@@ -66,8 +66,7 @@ Produit * ajoutProduit(Produit * liste, const char * id,const char * nom, float 
     nouveau->Xetagere = Xetagere;
     nouveau->Yetagere = Yetagere;
     nouveau->stock = quantite;
-    // case de prélèvement pas encore définie
-    nouveau->casePrelev = NON_DEFINI;
+    //nouveau->casePrelev = NON_DEFINI;//
     nouveau->suivant = NULL;
     if (liste == NULL) {
         return nouveau;
