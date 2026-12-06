@@ -8,7 +8,7 @@ typedef struct Commande Commande;
 typedef struct Station Station;
 typedef struct Entrepot Entrepot;
 typedef struct ElementPile ElementPile;
-
+typedef struct LigneCommande LigneCommande;
 
 typedef enum{
     LEGER,
@@ -35,6 +35,8 @@ struct Robot{
     int charge; //charge en kg (!= de batterie)
     Robot * suivant;
     ElementPile * bac;
+    Commande * commande;          // commande en cours (NULL si aucune)
+    LigneCommande * ligne;        // ligne en cours (NULL si aucune)
 };
 
 Robot * ajoutRobot(Robot * liste, const char * id, TYPE_ROBOT type, int x, int y, int batterie);

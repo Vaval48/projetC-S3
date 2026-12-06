@@ -37,7 +37,8 @@ Produit * creationListeProduit(FILE * commande) {
     // on saute la première ligne (en-tête)
     while ((c = fgetc(commande)) != '\n' && c != EOF) {
     }
-    while (fscanf(commande, "%9[^;];%49[^;];%f;%19[^;];%d;%d;%d",id, nom, &poids, categorieTexte,&Xetagere, &Yetagere, &stock) == 7) {
+    while (fscanf(commande, " %9[^;];%49[^;];%f;%19[^;];%d;%d;%d",
+              id, nom, &poids, categorieTexte, &Xetagere, &Yetagere, &stock) == 7) {
         CATEGORIE_PRODUIT categorie;
         if (convertirTypeProduit(categorieTexte, &categorie)) {
             tete = ajoutProduit(tete, id, nom, poids,categorie, Xetagere,Yetagere, stock);

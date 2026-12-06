@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "donnees/robot/robot.h"
 #include <string.h>
 #include "commande.h"
 
@@ -47,7 +48,7 @@ void libereLignesCommande(LigneCommande * liste){
 }
 
 /* Découpe "P0001x4|P0002x1" et construit la liste de lignes */
-static LigneCommande * parseLignes(char * texte){
+LigneCommande * parseLignes(char * texte){
     LigneCommande * lignes = NULL;
 
     // retire un éventuel \r (fichier Windows)
@@ -208,7 +209,7 @@ Commande * creationListeCommande(FILE * fichier){
                   &id, &tickarrive, prioriteTexte, &echeance, lignesTexte) == 5){
         if (convertirPrioriteCommande(prioriteTexte, &priorite)){
             tete = ajoutCommande(tete, id, tickarrive, priorite, echeance,
-                                 NULL, EN_ATTENTE_COMMANDE, -1);
+                                 NULL, A_VENIR, -1);
 
             // on rattache les lignes à la commande qui vient d'être ajoutée
             Commande * cmd = rechercherCommandeId(tete, id);
@@ -221,4 +222,36 @@ Commande * creationListeCommande(FILE * fichier){
     }
 
     return tete;
+}
+void arriveeCommandes(Commande * commandes, int tick){
+    for (Commande * c = commandes; c != NULL; c = c->suivant){
+        if (c->etat == A_VENIR && c->tickarrive <= tick){
+            c->etat = EN_ATTENTE_COMMANDE;
+        }
+    }
+}
+
+Commande * prochaineCommande(Commande * commandes){
+    Commande * choix = NULL;
+    for (Commande * c = commandes; c != NULL; c = c->suivant){
+        if (c->etat != EN_ATTENTE_COMMANDE) continue;
+        if (choix == NULL || (c->priorite == EXPRESS && choix->priorite != EXPRESS)){
+            choix = c;
+        }
+    }
+    return choix;
+}
+
+void affectationCommandes(Robot * robots, Commande * commandes){
+    for (Robot * r = robots; r != NULL; r = r->suivant){
+        if (r->etat != LIBRE) continue;
+
+        Commande * c = prochaineCommande(commandes);
+        if (c == NULL) return;                 // plus de commande en attente
+
+        c->etat = EN_PREPARATION;              // tout de suite : un seul robot la prend
+        r->commande = c;
+        r->ligne = c->lignes;
+        r->etat = EN_MISSION;
+    }
 }

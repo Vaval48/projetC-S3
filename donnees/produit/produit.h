@@ -1,3 +1,6 @@
+#ifndef PRODUIT_H
+#define PRODUIT_H
+
 #include <stdio.h>
 #include "donnees/case.h"
 typedef enum {
@@ -32,3 +35,5 @@ Produit *ajoutProduit(Produit *liste, const char *id,const char *nom, float poid
 const char *nomTypeProduit(CATEGORIE_PRODUIT t);
 int convertirTypeProduit(const char *texte,CATEGORIE_PRODUIT *type);
 
+
+#endif

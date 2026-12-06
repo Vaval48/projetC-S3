@@ -14,19 +14,20 @@ int main(){
         printf("Entrez la vitesse de simulation entre 0.5 et 10 (en ticks par seconde) : ");
         scanf("%f", &vitesse);
     }
-    Robot * listeRobot = creationListeRobot(fopen("scenarios/erreurs/e6_dimensions_fausses/robots.csv","r"));
-    Commande * listeCommande = creationListeCommande(fopen("scenarios/01_exemple/commandes.csv","r"));
+    Robot * listeRobot = creationListeRobot(fopen("scenarios/02_petit/robots.csv","r"));
+    Produit * listeProduit = creationListeProduit(fopen("scenarios/02_petit/produits.csv","r"));
+    Commande * listeCommande = creationListeCommande(fopen("scenarios/02_petit/commandes.csv","r"));
     afficheListeRobot(listeRobot);
     afficherListeCommandes(listeCommande);
 
     int longueur, largeur;
-    char * carte = creationListeCarte(fopen("scenarios/erreurs/e6_dimensions_fausses/carte.txt","r"), &longueur, &largeur);
+    char * carte = creationListeCarte(fopen("scenarios/02_petit/carte.txt","r"), &longueur, &largeur);
     if (carte == NULL){
         return 1;
     }
 
-    // simulation sur 20 ticks
-    simulationRobots(carte, listeRobot, longueur, largeur, 50,vitesse);
+    // simulation sur 1300 ticks
+    simulationRobots(carte, listeRobot, listeCommande, listeProduit, longueur, largeur, 1300, vitesse);
 
     free(carte);
     libereListeCommandes(listeCommande);

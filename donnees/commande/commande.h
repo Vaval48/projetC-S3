@@ -56,3 +56,6 @@ Commande * supprimerCommandeId(Commande * liste, int id);
 void afficherListeCommandes(Commande * liste);
 void libereListeCommandes(Commande * liste);
 Commande * creationListeCommande(FILE * fichier);
+void arriveeCommandes(Commande * commandes, int tick);
+void affectationCommandes(Robot * robots, Commande * commandes);
+Commande * prochaineCommande(Commande * commandes);
