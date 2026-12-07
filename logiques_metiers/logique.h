@@ -15,5 +15,5 @@ void traiterLivraison(Robot * r, const char * carte, int longueurCarte, int tick
 void simulationRobots(const char * carteOrigine, Robot * robots, Commande * commandes,
                       Produit * produits, int longueurCarte, int largeurCarte,
                       int tickMax, float vitesse);
-
+int toutesCommandesTerminees(Commande *commandes);
 #endif

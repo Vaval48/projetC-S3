@@ -164,46 +164,149 @@ void traiterLivraison(Robot * r, const char * carte, int longueurCarte, int tick
         r->etat = EN_MISSION;                   // il retourne chercher les lignes restantes
     }
 }
+void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal) {
 
-void simulationRobots(const char * carteOrigine, Robot * robots, Commande * commandes,
-                      Produit * produits, int longueurCarte, int largeurCarte,
-                      int tickMax, int vitesse){
+    int total = 0;
+    int terminees = 0;
+    int refusees = 0;
+    int enCours = 0;
+
+    int nbRobots = 0;
+    float poidsTotal = 0;
+
+    // Statistiques des commandes
+    for (Commande *c = commandes; c != NULL; c = c->suivant) {
+
+        total++;
+
+        if (c->etat == TERMINEE) {
+            terminees++;
+        }
+        else if (c->etat == REFUSEE) {
+            refusees++;
+        }
+        else {
+            enCours++;
+        }
+    }
+
+    // Statistiques des robots
+    for (Robot *r = robots; r != NULL; r = r->suivant) {
+        nbRobots++;
+        poidsTotal += r->charge;
+    }
+
+    // Affichage
+    printf("\n");
+    printf("========================================\n");
+    printf("       STATISTIQUES DE FIN\n");
+    printf("========================================\n");
+
+    printf("Nombre total de commandes : %d\n", total);
+    printf("Commandes terminees       : %d\n", terminees);
+    printf("Commandes refusees        : %d\n", refusees);
+    printf("Commandes restantes       : %d\n", enCours);
+
+    printf("----------------------------------------\n");
+
+    printf("Nombre total de robots    : %d\n", nbRobots);
+    printf("Poids actuellement transporte : %.2f kg\n", poidsTotal);
+
+    printf("----------------------------------------\n");
+
+    printf("Simulation terminee au tick : %d\n", tickFinal);
+
+    if (total > 0) {
+        printf("Taux de reussite : %.2f %%\n",
+               (float)terminees / total * 100);
+        printf("Taux de refus    : %.2f %%\n",
+               (float)refusees / total * 100);
+    }
+
+    printf("========================================\n");
+}
+// Vérifie si toutes les commandes sont terminées ou refusées
+int toutesCommandesTerminees(Commande *commandes) {
+    for (Commande *c = commandes; c != NULL; c = c->suivant) {
+        if (c->etat != TERMINEE && c->etat != REFUSEE) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+void simulationRobots(const char *carteOrigine, Robot *robots, Commande *commandes,
+                      Produit *produits, int longueurCarte, int largeurCarte,
+                      int tickMax, int vitesse) {
+
     int taille = longueurCarte * largeurCarte;
-    char * copie = malloc(taille);
-    if (copie == NULL){
+    char *copie = malloc(taille);
+
+    if (copie == NULL) {
         return;
     }
 
-    for (int tick = 0; tick < tickMax; tick++){
+    int tickFinal = 0;
+
+    for (int tick = 0; tick < tickMax; tick++) {
+
         arriveeCommandes(commandes, tick);
         affectationCommandes(robots, commandes);
 
         memcpy(copie, carteOrigine, taille);
+
         ajoutDesRobotsCarte(copie, robots, longueurCarte, largeurCarte);
+
         system("clear");
+
         printf("Tick %d\n", tick);
+
         affichageCarte(copie, longueurCarte, largeurCarte);
 
-        for (Robot * r = robots; r != NULL; r = r->suivant){
-            printf("robot %s (%d,%d) etat=%d charge=%.2f ligne=%s", r->id, r->x, r->y,
-                   r->etat, r->charge, r->ligne ? r->ligne->produit : "aucune");
-            if (r->ligne){
-                Produit * p = rechercherProduitReference(produits, r->ligne->produit);
-                if (p) printf(" -> etagere (%d,%d)", p->Xetagere, p->Yetagere);
-                else   printf(" -> PRODUIT INTROUVABLE");
+        // Affichage des informations des robots
+        for (Robot *r = robots; r != NULL; r = r->suivant) {
+
+            printf("robot %s (%d,%d) etat=%d poids=%.2f kg ligne=%s",
+                   r->id, r->x, r->y, r->etat, r->charge,
+                   r->ligne ? r->ligne->produit : "aucune");
+
+            if (r->ligne) {
+                Produit *p = rechercherProduitReference(produits, r->ligne->produit);
+
+                if (p) {
+                    printf(" -> etagere (%d,%d)", p->Xetagere, p->Yetagere);
+                } else {
+                    printf(" -> PRODUIT INTROUVABLE");
+                }
             }
+
             printf("\n");
         }
+
         printf("\n");
 
-        deplacementRobot(carteOrigine, robots, produits, longueurCarte, largeurCarte);
-        for (Robot * r = robots; r != NULL; r = r->suivant){
+        deplacementRobot(carteOrigine, robots, produits,
+                         longueurCarte, largeurCarte);
+
+        for (Robot *r = robots; r != NULL; r = r->suivant) {
             traiterMission(r, produits, tick);
             traiterLivraison(r, carteOrigine, longueurCarte, tick);
         }
 
-        usleep((useconds_t)(1000000.0f / vitesse));   // vitesse = ticks par seconde
+        tickFinal = tick + 1;
+
+        if (toutesCommandesTerminees(commandes)) {
+            printf("\nToutes les commandes ont été traitées !\n");
+            printf("Fin de la simulation au tick %d.\n", tick);
+            break;
+        }
+
+        if (vitesse > 0) {
+            usleep((useconds_t)(1000000.0f / vitesse));
+        }
     }
+
+    afficherStatistiques(commandes, robots, tickFinal);
 
     free(copie);
 }
