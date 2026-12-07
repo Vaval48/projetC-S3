@@ -2,13 +2,17 @@
 #include "donnees/carte/carte.h"
 #include "donnees/produit/produit.h"
 #include "donnees/commande/commande.h"
-#include "donnees/produit/produit.h"
 #include <string.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
-//a utiliser sur des copies de carte , on veut garder la carte d'origine pour ne pas écraser de caractères des couloirs//
 
+// cases où un robot a le droit d'être : flèches + zone de dépôt P
+static int estCaseRobot(char c){
+    return c == '>' || c == '<' || c == '^' || c == 'v' || c == 'P';
+}
+
+//a utiliser sur des copies de carte , on veut garder la carte d'origine pour ne pas écraser de caractères des couloirs//
 char * ajoutDesRobotsCarte(char * carte, Robot * listeRobots, int longueurCarte, int largeurCarte){
     if (carte == NULL){
         return NULL;
@@ -18,17 +22,17 @@ char * ajoutDesRobotsCarte(char * carte, Robot * listeRobots, int longueurCarte,
     while (tmp != NULL){
         int x = tmp->x;
         int y = tmp->y;
-        //gros if pour tester les cases valides de la carte pour le robot//
-        if (x >= 0 && x < longueurCarte && y >= 0 && y < largeurCarte && (carte[indiceCarte(x, y, longueurCarte)] == '>' ||carte[indiceCarte(x, y, longueurCarte)] == '<' ||carte[indiceCarte(x, y, longueurCarte)] == '^' ||carte[indiceCarte(x, y, longueurCarte)] == 'v')){
+        if (x >= 0 && x < longueurCarte && y >= 0 && y < largeurCarte
+            && estCaseRobot(carte[indiceCarte(x, y, longueurCarte)])){
             carte[indiceCarte(x, y, longueurCarte)] = 'R';
         } else {
             printf("robot %s hors de la carte (%d, %d)\n", tmp->id, x, y);
         }
-
         tmp = tmp->suivant;
     }
     return carte;
 }
+
 Produit * rechercherProduitReference(Produit * liste, const char * ref){
     for (Produit * p = liste; p != NULL; p = p->suivant){
         if (strcmp(p->reference, ref) == 0){
@@ -37,6 +41,7 @@ Produit * rechercherProduitReference(Produit * liste, const char * ref){
     }
     return NULL;
 }
+
 void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produits,
                       int longueurCarte, int largeurCarte){
     for (Robot * r = listeRobots; r != NULL; r = r->suivant){
@@ -54,6 +59,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             case '<': nx = r->x - 1; break;
             case '^': ny = r->y - 1; break;
             case 'v': ny = r->y + 1; break;
+            case 'P': ny = r->y - 1; break;   // sortie de la zone de dépôt (impasse)
             default:  break;
         }
 
@@ -70,6 +76,15 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             }
         }
 
+        // livraison : descendre en zone P si elle est juste en dessous
+        if ((c == '>' || c == '<')
+            && r->etat == EN_LIVRAISON
+            && r->y + 1 < largeurCarte
+            && carte[indiceCarte(r->x, r->y + 1, longueurCarte)] == 'P'){
+            nx = r->x;
+            ny = r->y + 1;
+        }
+
         if ((nx != r->x || ny != r->y)
             && nx >= 0 && nx < longueurCarte
             && ny >= 0 && ny < largeurCarte){
@@ -78,7 +93,6 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
         }
     }
 }
-
 
 // 1 si (x, y) est juste à côté de (ex, ey), sans diagonale
 int estAdjacent(int x, int y, int ex, int ey){
@@ -105,25 +119,49 @@ void traiterMission(Robot * r, Produit * produits, int tick){
     if (!estAdjacent(r->x, r->y, p->Xetagere, p->Yetagere)) return;
 
     float poidsLigne = p->poids * r->ligne->quantite;
+
     if (p->stock < r->ligne->quantite){
         printf("stock insuffisant pour %s\n", p->reference);
-        return;                                 // à décider : REFUSEE ou attente
+        return;
     }
+
     if (r->charge + poidsLigne > capaciteRobot(r->type)){
-        printf("robot %s : charge maximale atteinte\n", r->id);
-        return;                                 // à décider : livrer d'abord en zone P
+        if (r->charge > 0){
+            r->etat = EN_LIVRAISON;             // surchargé : on va livrer en P
+        } else {
+            // trop lourd même à vide : la commande est refusée
+            printf("commande %d refusée : ligne %s trop lourde pour %s\n",
+                   r->commande->id, p->reference, r->id);
+            r->commande->etat = REFUSEE;
+            r->commande->tick_fin = tick;
+            r->commande = NULL;
+            r->ligne = NULL;
+            r->etat = LIBRE;
+        }
+        return;
     }
 
     p->stock -= r->ligne->quantite;
-    r->charge += (int) poidsLigne;
+    r->charge += poidsLigne;
     r->ligne = r->ligne->suivant;
 
-    if (r->ligne == NULL){                      // toutes les lignes sont prises
+    if (r->ligne == NULL){
+        r->etat = EN_LIVRAISON;                 // terminée à la livraison
+    }
+}
+
+void traiterLivraison(Robot * r, const char * carte, int longueurCarte, int tick){
+    if (r->etat != EN_LIVRAISON) return;
+    if (carte[indiceCarte(r->x, r->y, longueurCarte)] != 'P') return;
+
+    r->charge = 0;                              // dépôt effectué
+    if (r->ligne == NULL){                      // dernière livraison : commande terminée
         r->commande->etat = TERMINEE;
         r->commande->tick_fin = tick;
         r->commande = NULL;
-        r->charge = 0;                          // provisoire : sans livraison en P
         r->etat = LIBRE;
+    } else {
+        r->etat = EN_MISSION;                   // il retourne chercher les lignes restantes
     }
 }
 
@@ -145,27 +183,28 @@ void simulationRobots(const char * carteOrigine, Robot * robots, Commande * comm
         system("clear");
         printf("Tick %d\n", tick);
         affichageCarte(copie, longueurCarte, largeurCarte);
+
         for (Robot * r = robots; r != NULL; r = r->suivant){
-        printf("robot %s (%d,%d) etat=%d ligne=%s", r->id, r->x, r->y, r->etat,
-           r->ligne ? r->ligne->produit : "aucune");
-        if (r->ligne){
-        Produit * p = rechercherProduitReference(produits, r->ligne->produit);
-        if (p) printf(" -> etagere (%d,%d)", p->Xetagere, p->Yetagere);
-        else   printf(" -> PRODUIT INTROUVABLE");
+            printf("robot %s (%d,%d) etat=%d charge=%.2f ligne=%s", r->id, r->x, r->y,
+                   r->etat, r->charge, r->ligne ? r->ligne->produit : "aucune");
+            if (r->ligne){
+                Produit * p = rechercherProduitReference(produits, r->ligne->produit);
+                if (p) printf(" -> etagere (%d,%d)", p->Xetagere, p->Yetagere);
+                else   printf(" -> PRODUIT INTROUVABLE");
+            }
+            printf("\n");
         }
-    printf("\n");
-}
         printf("\n");
 
         deplacementRobot(carteOrigine, robots, produits, longueurCarte, largeurCarte);
         for (Robot * r = robots; r != NULL; r = r->suivant){
             traiterMission(r, produits, tick);
+            traiterLivraison(r, carteOrigine, longueurCarte, tick);
         }
 
-        sleep(vitesse);
+        usleep((useconds_t)(1000000.0f / vitesse));   // vitesse = ticks par seconde
     }
 
     free(copie);
 }
-
 

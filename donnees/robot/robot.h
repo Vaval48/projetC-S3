@@ -19,6 +19,7 @@ typedef enum{
 typedef enum{
     LIBRE,
     EN_MISSION,
+    EN_LIVRAISON,   // nouveau : le robot va déposer sa charge en zone P
     EN_ATTENTE,
     EN_CHARGE,
     EN_PANNE
@@ -32,7 +33,7 @@ struct Robot{
     int x;
     int y;
     int batterie;
-    int charge; //charge en kg (!= de batterie)
+    float charge; //charge en kg (!= de batterie)
     Robot * suivant;
     ElementPile * bac;
     Commande * commande;          // commande en cours (NULL si aucune)

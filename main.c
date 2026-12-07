@@ -11,8 +11,12 @@
 int main(){
     float vitesse= 0;
     while (vitesse < 0.5 || vitesse > 10){
-        printf("Entrez la vitesse de simulation entre 0.5 et 10 (en ticks par seconde) : ");
-        scanf("%f", &vitesse);
+    printf("Entrez la vitesse de simulation entre 0.5 et 10 (en ticks par seconde) : ");
+    if (scanf("%f", &vitesse) != 1){
+        int c;
+        while ((c = getchar()) != '\n' && c != EOF) {}   // vide la saisie invalide
+        vitesse = 0;
+    }
     }
     Robot * listeRobot = creationListeRobot(fopen("scenarios/02_petit/robots.csv","r"));
     Produit * listeProduit = creationListeProduit(fopen("scenarios/02_petit/produits.csv","r"));

@@ -1,8 +1,19 @@
+#ifndef LOGIQUE_H
+#define LOGIQUE_H
+
 #include "donnees/robot/robot.h"
+#include "donnees/produit/produit.h"
+#include "donnees/commande/commande.h"
+
 char * ajoutDesRobotsCarte(char * carte, Robot * listeRobots, int longueurCarte, int largeurCarte);
-void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produits,int longueurCarte, int largeurCarte);
-void simulationRobots(const char * carteOrigine, Robot * robots, Commande * commandes,Produit * produits, int longueurCarte, int largeurCarte,int tickMax, int vitesse);
-void traiterMission(Robot * r, Produit * produits, int tick);
-int capaciteRobot(TYPE_ROBOT t);
-int estAdjacent(int x, int y, int ex, int ey);
 Produit * rechercherProduitReference(Produit * liste, const char * ref);
+void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produits, int longueurCarte, int largeurCarte);
+int estAdjacent(int x, int y, int ex, int ey);
+int capaciteRobot(TYPE_ROBOT t);
+void traiterMission(Robot * r, Produit * produits, int tick);
+void traiterLivraison(Robot * r, const char * carte, int longueurCarte, int tick);
+void simulationRobots(const char * carteOrigine, Robot * robots, Commande * commandes,
+                      Produit * produits, int longueurCarte, int largeurCarte,
+                      int tickMax, float vitesse);
+
+#endif

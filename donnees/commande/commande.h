@@ -1,7 +1,9 @@
+#ifndef COMMANDE_H
 #define COMMANDE_H
 
 #include <stdio.h>
 #include "donnees/case.h"
+#include "donnees/robot/robot.h"
 typedef struct Commande Commande;
 typedef struct Station Station;
 
@@ -59,3 +61,5 @@ Commande * creationListeCommande(FILE * fichier);
 void arriveeCommandes(Commande * commandes, int tick);
 void affectationCommandes(Robot * robots, Commande * commandes);
 Commande * prochaineCommande(Commande * commandes);
+
+#endif
