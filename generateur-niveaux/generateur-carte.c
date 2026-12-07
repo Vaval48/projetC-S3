@@ -10,7 +10,7 @@ void genererateurCarte(){
         return;
     }
 
-    int largeur = 20 + rand() % 31;
+    int largeur = 20 + 3 * (rand() % 11); 
     int hauteur = 9 + rand() % 42;
 
     fprintf(fic, "%d %d\n", largeur, hauteur);
@@ -26,8 +26,7 @@ void genererateurCarte(){
     for (int i = 0; i < largeur - 3; i++){
         fprintf(fic, ">");
     }
-    fprintf(fic, "v\n");
-    fprintf(fic, "#");
+    fprintf(fic, "v#\n");
 
     //lignes suivantes
     for (int j = 0; j < hauteur - 4; j++){
@@ -43,20 +42,21 @@ void genererateurCarte(){
             if (i == 0){
                 fprintf(fic, "^");
             }
-            else if (i % 3 == 1){
-                fprintf(fic, "S");
+            else if (i % 3 == 2){
+                fprintf(fic, "v");
             }
             else {
-                fprintf(fic, "v");
+                fprintf(fic, "S");
             }
         }
         fprintf(fic, "#\n");
     }
     //ligne directionnelle basse
-    for (int i = 0; i < largeur; i ++){
-        fprintf(fic, "#");
+    fprintf(fic, "#^");
+    for (int i = 0; i < largeur - 3; i ++){
+        fprintf(fic, "<");
     }
-    fprintf(fic, "\n");
+    fprintf(fic, "#\n");
 
     //Derniere ligne (1/8 chance d'avoir une case P)
     for (int i = 0; i < largeur; i++){
