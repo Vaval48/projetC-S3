@@ -10,8 +10,8 @@ void genererateurCarte(){
         return;
     }
 
-    int largeur = 20 + 3 * (rand() % 11); 
-    int hauteur = 9 + rand() % 42;
+    int largeur = 20 + 4 * (rand() % 11); 
+    int hauteur = 9 + rand() % 22;
 
     fprintf(fic, "%d %d\n", largeur, hauteur);
 
