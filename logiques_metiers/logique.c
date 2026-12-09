@@ -1,12 +1,20 @@
-#define _DEFAULT_SOURCE   /* doit rester la toute première ligne (usleep avec -std=c11) */
 #include "donnees/robot/robot.h"
 #include "donnees/carte/carte.h"
 #include "donnees/produit/produit.h"
 #include "donnees/commande/commande.h"
+#include "logiques_metiers/logique.h"
 #include <string.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+/* Valeurs par défaut si elles ne sont pas définies dans logique.h */
+#ifndef AFFICHAGE_ACTIF
+#define AFFICHAGE_ACTIF 1     // 1 = affichage tick par tick, 0 = mode rapide + rapport final
+#endif
+#ifndef TICKS_BLOCAGE
+#define TICKS_BLOCAGE   20    // ticks après la première panne avant l'arrêt
+#endif
 
 #define BATTERIE_MAX     100
 #define SEUIL_RECHARGE   50    // en dessous, le robot se recharge s'il passe devant une station libre
@@ -59,7 +67,7 @@ char * ajoutDesRobotsCarte(char * carte, Robot * listeRobots, int longueurCarte,
             && estCaseRobot(carte[indiceCarte(x, y, longueurCarte)])){
             // un robot en panne s'affiche en X
             carte[indiceCarte(x, y, longueurCarte)] = (tmp->etat == EN_PANNE) ? 'X' : 'R';
-        } else {
+        } else if (AFFICHAGE_ACTIF){
             printf("robot %s hors de la carte (%d, %d)\n", tmp->id, x, y);
         }
         tmp = tmp->suivant;
@@ -186,7 +194,7 @@ void traiterMission(Robot * r, Produit * produits, int tick){
 
     Produit * p = rechercherProduitReference(produits, r->ligne->produit);
     if (p == NULL){
-        printf("produit %s inconnu\n", r->ligne->produit);
+        if (AFFICHAGE_ACTIF) printf("produit %s inconnu\n", r->ligne->produit);
         return;
     }
     if (!estAdjacent(r->x, r->y, p->Xetagere, p->Yetagere)) return;
@@ -194,7 +202,7 @@ void traiterMission(Robot * r, Produit * produits, int tick){
     float poidsLigne = p->poids * r->ligne->quantite;
 
     if (p->stock < r->ligne->quantite){
-        printf("stock insuffisant pour %s\n", p->reference);
+        if (AFFICHAGE_ACTIF) printf("stock insuffisant pour %s\n", p->reference);
         return;
     }
 
@@ -203,8 +211,10 @@ void traiterMission(Robot * r, Produit * produits, int tick){
             r->etat = EN_LIVRAISON;             // surchargé : on va livrer en P
         } else {
             // trop lourd même à vide : la commande est refusée
-            printf("commande %d refusée : ligne %s trop lourde pour %s\n",
-                   r->commande->id, p->reference, r->id);
+            if (AFFICHAGE_ACTIF){
+                printf("commande %d refusée : ligne %s trop lourde pour %s\n",
+                       r->commande->id, p->reference, r->id);
+            }
             r->commande->etat = REFUSEE;
             r->commande->tick_fin = tick;
             r->commande = NULL;
@@ -238,7 +248,7 @@ void traiterLivraison(Robot * r, const char * carte, int longueurCarte, int tick
     }
 }
 
-void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal) {
+void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal, const char * motif) {
 
     int total = 0;
     int terminees = 0;
@@ -292,6 +302,7 @@ void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal) {
     printf("----------------------------------------\n");
 
     printf("Simulation terminee au tick : %d\n", tickFinal);
+    printf("Motif de fin : %s\n", motif);
 
     if (total > 0) {
         printf("Taux de reussite : %.2f %%\n",
@@ -326,47 +337,41 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
     }
 
     int tickFinal = 0;
+    int ticksDepuisPanne = 0;                 // ticks écoulés depuis la première panne
+    const char * motif = "limite de ticks atteinte";
 
     for (int tick = 0; tick < tickMax; tick++) {
 
         arriveeCommandes(commandes, tick);
         affectationCommandes(robots, commandes);
 
-        memcpy(copie, carteOrigine, taille);
+        if (AFFICHAGE_ACTIF) {
+            memcpy(copie, carteOrigine, taille);
+            ajoutDesRobotsCarte(copie, robots, longueurCarte, largeurCarte);
 
-        ajoutDesRobotsCarte(copie, robots, longueurCarte, largeurCarte);
+            system("clear");
+            printf("Tick %d\n", tick);
+            affichageCarte(copie, longueurCarte, largeurCarte);
 
-        system("clear");
+            for (Robot *r = robots; r != NULL; r = r->suivant) {
+                printf("robot %s (%d,%d) etat=%d batterie=%d%% poids=%.2f kg ligne=%s",
+                       r->id, r->x, r->y, r->etat, r->batterie, r->charge,
+                       r->ligne ? r->ligne->produit : "aucune");
 
-        printf("Tick %d\n", tick);
-
-        affichageCarte(copie, longueurCarte, largeurCarte);
-
-        // Affichage des informations des robots
-        for (Robot *r = robots; r != NULL; r = r->suivant) {
-
-            printf("robot %s (%d,%d) etat=%d batterie=%d%% poids=%.2f kg ligne=%s",
-                   r->id, r->x, r->y, r->etat, r->batterie, r->charge,
-                   r->ligne ? r->ligne->produit : "aucune");
-
-            if (r->ligne) {
-                Produit *p = rechercherProduitReference(produits, r->ligne->produit);
-
-                if (p) {
-                    printf(" -> etagere (%d,%d)", p->Xetagere, p->Yetagere);
-                } else {
-                    printf(" -> PRODUIT INTROUVABLE");
+                if (r->ligne) {
+                    Produit *p = rechercherProduitReference(produits, r->ligne->produit);
+                    if (p) {
+                        printf(" -> etagere (%d,%d)", p->Xetagere, p->Yetagere);
+                    } else {
+                        printf(" -> PRODUIT INTROUVABLE");
+                    }
                 }
+                printf("\n");
             }
-
             printf("\n");
         }
 
-        printf("\n");
-
-        deplacementRobot(carteOrigine, robots, produits,
-                         longueurCarte, largeurCarte);
-
+        deplacementRobot(carteOrigine, robots, produits, longueurCarte, largeurCarte);
         gestionBatterie(robots, carteOrigine, longueurCarte);
 
         for (Robot *r = robots; r != NULL; r = r->suivant) {
@@ -376,18 +381,38 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
 
         tickFinal = tick + 1;
 
+        // fin normale : tout est traité
         if (toutesCommandesTerminees(commandes)) {
-            printf("\nToutes les commandes ont été traitées !\n");
-            printf("Fin de la simulation au tick %d.\n", tick);
+            motif = "toutes les commandes ont ete traitees";
             break;
         }
 
-        if (vitesse > 0) {
+        // blocage : au moins un robot en panne (X) depuis TICKS_BLOCAGE ticks
+        int unePanne = 0;
+        for (Robot *r = robots; r != NULL; r = r->suivant) {
+            if (r->etat == EN_PANNE) {
+                unePanne = 1;
+            }
+        }
+        if (unePanne) {
+            ticksDepuisPanne++;
+            if (ticksDepuisPanne >= TICKS_BLOCAGE) {
+                motif = "blocage : robot en panne de batterie";
+                if (AFFICHAGE_ACTIF) {
+                    printf("\nUn robot est en panne depuis %d ticks : la circulation est bloquee.\n",
+                           TICKS_BLOCAGE);
+                    printf("Fin de la simulation au tick %d.\n", tick);
+                }
+                break;
+            }
+        }
+
+        if (AFFICHAGE_ACTIF && vitesse > 0) {
             usleep((useconds_t)(1000000.0f / vitesse));
         }
     }
 
-    afficherStatistiques(commandes, robots, tickFinal);
+    afficherStatistiques(commandes, robots, tickFinal, motif);
 
     free(copie);
 }

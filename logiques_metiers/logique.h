@@ -1,6 +1,7 @@
 #ifndef LOGIQUE_H
 #define LOGIQUE_H
-
+#define AFFICHAGE_ACTIF 1
+#define TICKS_BLOCAGE   20
 #include "donnees/robot/robot.h"
 #include "donnees/produit/produit.h"
 #include "donnees/commande/commande.h"
