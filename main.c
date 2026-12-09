@@ -31,7 +31,7 @@ int main(){
     }
 
     // simulation sur 1300 ticks
-    simulationRobots(carte, listeRobot, listeCommande, listeProduit, longueur, largeur, 1300, vitesse);
+    simulationRobots(carte, listeRobot, listeCommande, listeProduit, longueur, largeur, 100000, vitesse);
 
     free(carte);
     libereListeCommandes(listeCommande);

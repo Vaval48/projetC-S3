@@ -33,6 +33,7 @@ struct Robot{
     int x;
     int y;
     int batterie;
+    ETAT_ROBOT etatAvant;
     float charge; //charge en kg (!= de batterie)
     Robot * suivant;
     ElementPile * bac;

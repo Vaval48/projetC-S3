@@ -1,3 +1,4 @@
+#define _DEFAULT_SOURCE   /* doit rester la toute première ligne (usleep avec -std=c11) */
 #include "donnees/robot/robot.h"
 #include "donnees/carte/carte.h"
 #include "donnees/produit/produit.h"
@@ -7,9 +8,41 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-// cases où un robot a le droit d'être : flèches + zone de dépôt P
+#define BATTERIE_MAX     100
+#define SEUIL_RECHARGE   50    // en dessous, le robot se recharge s'il passe devant une station libre
+#define VITESSE_RECHARGE 5     // % par tick
+
+// cases où un robot a le droit d'être : flèches + zone de dépôt P + stations de charge C
 static int estCaseRobot(char c){
-    return c == '>' || c == '<' || c == '^' || c == 'v' || c == 'P';
+    return c == '>' || c == '<' || c == '^' || c == 'v' || c == 'P' || c == 'C';
+}
+
+// 1 si un autre robot que "moi" est sur la case (x, y)
+static int caseOccupee(Robot * liste, Robot * moi, int x, int y){
+    for (Robot * t = liste; t != NULL; t = t->suivant){
+        if (t != moi && t->x == x && t->y == y){
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// cherche une station C dans les 4 cases voisines
+static int stationAdjacente(const char * carte, int x, int y, int longueur, int largeur,
+                            int * sx, int * sy){
+    int dx[4] = {1, -1, 0, 0};
+    int dy[4] = {0, 0, 1, -1};
+    for (int i = 0; i < 4; i++){
+        int vx = x + dx[i];
+        int vy = y + dy[i];
+        if (vx >= 0 && vx < longueur && vy >= 0 && vy < largeur
+            && carte[indiceCarte(vx, vy, longueur)] == 'C'){
+            *sx = vx;
+            *sy = vy;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 //a utiliser sur des copies de carte , on veut garder la carte d'origine pour ne pas écraser de caractères des couloirs//
@@ -24,7 +57,8 @@ char * ajoutDesRobotsCarte(char * carte, Robot * listeRobots, int longueurCarte,
         int y = tmp->y;
         if (x >= 0 && x < longueurCarte && y >= 0 && y < largeurCarte
             && estCaseRobot(carte[indiceCarte(x, y, longueurCarte)])){
-            carte[indiceCarte(x, y, longueurCarte)] = 'R';
+            // un robot en panne s'affiche en X
+            carte[indiceCarte(x, y, longueurCarte)] = (tmp->etat == EN_PANNE) ? 'X' : 'R';
         } else {
             printf("robot %s hors de la carte (%d, %d)\n", tmp->id, x, y);
         }
@@ -49,6 +83,10 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
         if (r->x < 0 || r->x >= longueurCarte || r->y < 0 || r->y >= largeurCarte){
             continue;
         }
+        // en panne ou en train de charger : il ne bouge pas
+        if (r->etat == EN_PANNE || r->etat == EN_CHARGE){
+            continue;
+        }
 
         int nx = r->x;
         int ny = r->y;
@@ -60,6 +98,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             case '^': ny = r->y - 1; break;
             case 'v': ny = r->y + 1; break;
             case 'P': ny = r->y - 1; break;   // sortie de la zone de dépôt (impasse)
+            case 'C': nx = r->x + 1; break;   // sortie de la station de charge
             default:  break;
         }
 
@@ -85,11 +124,45 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             ny = r->y + 1;
         }
 
+        // recharge : batterie basse et station libre juste à côté
+        int sx, sy;
+        if ((c == '>' || c == '<' || c == '^' || c == 'v')
+            && r->batterie <= SEUIL_RECHARGE
+            && stationAdjacente(carte, r->x, r->y, longueurCarte, largeurCarte, &sx, &sy)
+            && !caseOccupee(listeRobots, r, sx, sy)){
+            nx = sx;
+            ny = sy;
+        }
+
+        // le déplacement n'a lieu que si la case est dans la carte et libre
         if ((nx != r->x || ny != r->y)
             && nx >= 0 && nx < longueurCarte
-            && ny >= 0 && ny < largeurCarte){
+            && ny >= 0 && ny < largeurCarte
+            && !caseOccupee(listeRobots, r, nx, ny)){
             r->x = nx;
             r->y = ny;
+            r->batterie--;                               // 1 % par case parcourue
+
+            if (carte[indiceCarte(nx, ny, longueurCarte)] == 'C'){
+                r->etatAvant = r->etat;                  // on mémorise pour la reprise
+                r->etat = EN_CHARGE;
+            }
+        }
+    }
+}
+
+// Recharge les robots en station, et met en panne ceux à 0 % hors station.
+void gestionBatterie(Robot * robots, const char * carte, int longueurCarte){
+    for (Robot * r = robots; r != NULL; r = r->suivant){
+        if (r->etat == EN_CHARGE){
+            r->batterie += VITESSE_RECHARGE;
+            if (r->batterie >= BATTERIE_MAX){
+                r->batterie = BATTERIE_MAX;
+                r->etat = r->etatAvant;                  // repart à 100 %
+            }
+        } else if (r->etat != EN_PANNE && r->batterie <= 0
+                   && carte[indiceCarte(r->x, r->y, longueurCarte)] != 'C'){
+            r->etat = EN_PANNE;                          // définitif : il bloque sa case
         }
     }
 }
@@ -164,6 +237,7 @@ void traiterLivraison(Robot * r, const char * carte, int longueurCarte, int tick
         r->etat = EN_MISSION;                   // il retourne chercher les lignes restantes
     }
 }
+
 void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal) {
 
     int total = 0;
@@ -172,13 +246,12 @@ void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal) {
     int enCours = 0;
 
     int nbRobots = 0;
+    int nbPannes = 0;
     float poidsTotal = 0;
 
     // Statistiques des commandes
     for (Commande *c = commandes; c != NULL; c = c->suivant) {
-
         total++;
-
         if (c->etat == TERMINEE) {
             terminees++;
         }
@@ -194,6 +267,9 @@ void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal) {
     for (Robot *r = robots; r != NULL; r = r->suivant) {
         nbRobots++;
         poidsTotal += r->charge;
+        if (r->etat == EN_PANNE) {
+            nbPannes++;
+        }
     }
 
     // Affichage
@@ -210,6 +286,7 @@ void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal) {
     printf("----------------------------------------\n");
 
     printf("Nombre total de robots    : %d\n", nbRobots);
+    printf("Robots en panne           : %d\n", nbPannes);
     printf("Poids actuellement transporte : %.2f kg\n", poidsTotal);
 
     printf("----------------------------------------\n");
@@ -225,6 +302,7 @@ void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal) {
 
     printf("========================================\n");
 }
+
 // Vérifie si toutes les commandes sont terminées ou refusées
 int toutesCommandesTerminees(Commande *commandes) {
     for (Commande *c = commandes; c != NULL; c = c->suivant) {
@@ -235,9 +313,10 @@ int toutesCommandesTerminees(Commande *commandes) {
 
     return 1;
 }
+
 void simulationRobots(const char *carteOrigine, Robot *robots, Commande *commandes,
                       Produit *produits, int longueurCarte, int largeurCarte,
-                      int tickMax, int vitesse) {
+                      int tickMax, float vitesse) {
 
     int taille = longueurCarte * largeurCarte;
     char *copie = malloc(taille);
@@ -266,8 +345,8 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
         // Affichage des informations des robots
         for (Robot *r = robots; r != NULL; r = r->suivant) {
 
-            printf("robot %s (%d,%d) etat=%d poids=%.2f kg ligne=%s",
-                   r->id, r->x, r->y, r->etat, r->charge,
+            printf("robot %s (%d,%d) etat=%d batterie=%d%% poids=%.2f kg ligne=%s",
+                   r->id, r->x, r->y, r->etat, r->batterie, r->charge,
                    r->ligne ? r->ligne->produit : "aucune");
 
             if (r->ligne) {
@@ -287,6 +366,8 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
 
         deplacementRobot(carteOrigine, robots, produits,
                          longueurCarte, largeurCarte);
+
+        gestionBatterie(robots, carteOrigine, longueurCarte);
 
         for (Robot *r = robots; r != NULL; r = r->suivant) {
             traiterMission(r, produits, tick);
@@ -310,4 +391,3 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
 
     free(copie);
 }
-
