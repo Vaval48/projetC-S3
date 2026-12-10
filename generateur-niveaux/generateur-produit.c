@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include <stdlib.h> 
+#include <stdlib.h>
 #include <time.h>
 #include <string.h>
 #include "generateur-niveaux/generateur-produit.h"
@@ -15,12 +15,7 @@ typedef struct {
     float poids;
 } ModeleProduit;
 
-typedef struct {
-    int x;
-    int y;
-} Position;
-
-ModeleProduit modeles[] = {                 //TABLEAU DE STRUCTURE DES PRODUITS
+ModeleProduit modeles[] = { //TABLEAU DE STRUCTURE DES PRODUITS
     {"Parfum standard", "FRAGILE", 1.3},
     {"Batterie rouge", "STANDARD", 2.1},
     {"Miroir blanc", "FRAGILE", 3.2},
@@ -66,28 +61,33 @@ ModeleProduit modeles[] = {                 //TABLEAU DE STRUCTURE DES PRODUITS
 
 #define NB_MODELES (sizeof(modeles) / sizeof(ModeleProduit))
 
-void generateurProduit(){
-    FILE *ficCarte = fopen("../scenarios/carte.txt", "r");
+int lireEtageres(const char *chemin, Position_produit **etageres){
+    FILE *ficCarte = fopen(chemin, "r");
     if (ficCarte == NULL){
         printf("Erreur lors de l'ouverture de la carte\n");
-        return;
+        return -1;
     }
 
     int largeur;
     int hauteur;
 
-    if(fscanf(ficCarte, "%d %d", &largeur, &hauteur) != 2){
+    if (fscanf(ficCarte, "%d %d", &largeur, &hauteur) != 2){
         printf("Erreur de lecture des dimensions\n");
         fclose(ficCarte);
-        return;
+        return -1;
     }
 
-    Position *etageres = malloc(largeur * hauteur * sizeof(Position));
-
-    if (etageres == NULL){
-        printf("Erreur d'allocation mémoire\n");
+    if (largeur <= 0 ||hauteur <= 0){
+        printf("Dimensions invalides\n");
         fclose(ficCarte);
-        return;
+        return -1;
+    }
+
+    *etageres = malloc(largeur * hauteur * sizeof(Position_produit));
+    if (*etageres == NULL){
+        printf("Erreur d'allocation memoire\n");
+        fclose(ficCarte);
+        return -1;
     }
 
     int nbEtageres = 0;
@@ -96,60 +96,119 @@ void generateurProduit(){
     fgets(ligne, sizeof(ligne), ficCarte);
 
     for (int y = 0; y < hauteur; y++){
-        if (fgets(ligne,sizeof(ligne), ficCarte) == NULL){
-            printf("Erreur de lecture de carte");
-            free(etageres);
+        if (fgets(ligne, sizeof(ligne), ficCarte) == NULL){
+            printf("Erreur de lecture de carte\n");
+            free(*etageres);
+            *etageres = NULL;
             fclose(ficCarte);
-            return;
+            return -1;
         }
 
         for (int x = 0; x < largeur; x++){
-            if (ligne[x] == 'S'){           //S => emplacement d'une etagere
-                etageres[nbEtageres].x = x;
-                etageres[nbEtageres].y = y;
+            if (ligne[x] == 'S'){
+                (*etageres)[nbEtageres].x = x;
+                (*etageres)[nbEtageres].y = y;
                 nbEtageres++;
             }
         }
     }
+
     fclose(ficCarte);
-    
+    return nbEtageres;
+}
+
+Produit *creerProduits(int nbProduits){
+    if (nbProduits <= 0 || nbProduits > MAX_PRODUITS){
+        printf("Le nombre de produits est invalide\n");
+        return NULL;
+    }
+
+    Produit *produits = malloc(nbProduits * sizeof(Produit));
+    if (produits == NULL){
+        printf("Erreur d'allocation memoire\n");
+        return NULL;
+    }
+
+    for (int i = 0; i < nbProduits; i++){
+        ModeleProduit modele = modeles[rand() % NB_MODELES];
+
+        sprintf(produits[i].reference, "P%04d", i + 1);
+        strcpy(produits[i].nom, modele.nom);
+        strcpy(produits[i].categorie, modele.categorie);
+        produits[i].poids = modele.poids;
+        produits[i].stock = rand() % (MAX_STOCK + 1);
+        produits[i].x = -1;
+        produits[i].y = -1;
+    }
+    return produits;
+}
+
+void placerProduits(Produit *produits, int nbProduits, Position_produit *etageres, int nbEtageres){
+    if (produits == NULL || etageres == NULL || nbProduits <= 0 || nbEtageres <= 0){
+        printf("Probleme avec le nombre de produit ou d'etagere\n");
+        return;
+    }
+
+    for (int i = 0; i < nbProduits; i++){
+        int position_etagere = rand() % nbEtageres;
+        produits[i].x = etageres[position_etagere].x;
+        produits[i].y = etageres[position_etagere].y;
+    }
+}
+
+
+int ecrireProduits(const char *chemin, Produit *produits, int nbProduits){
+    FILE *ficProduit = fopen(chemin, "w");
+    if (ficProduit == NULL){
+        printf("Erreur lors de la creation du fichier produits.csv\n");
+        return 0;
+    }
+
+    fprintf(ficProduit, "reference;nom;poids_kg;categorie;x;y;stock\n");
+
+    for (int i = 0; i < nbProduits; i++){
+        fprintf(ficProduit, "%s;%s;%.1f;%s;%d;%d;%d\n", 
+            produits[i].reference, produits[i].nom, 
+            produits[i].poids, produits[i].categorie, 
+            produits[i].x, produits[i].y, produits[i].stock);
+    }
+
+    fclose(ficProduit);
+    return 1;
+}
+
+void generateurProduit(){
+    Position_produit *etageres = NULL;
+    int nbEtageres = lireEtageres("../scenarios/carte.txt", &etageres);
+
+    if (nbEtageres < 0){
+        return;
+    }
     if (nbEtageres == 0){
         printf("Aucune etagere trouvee\n");
         free(etageres);
         return;
     }
 
+    //Le nombre de produits est entre (nbEtageres) et (MAX_PRODUITS)
     int minimumNbProduits = nbEtageres;
-
     if (minimumNbProduits > MAX_PRODUITS){
         minimumNbProduits = MAX_PRODUITS;
     }
+    int nbProduits = minimumNbProduits + rand() % (MAX_PRODUITS - minimumNbProduits + 1);
 
-    //Le nombre de produits est entre (nbEtageres) et (MAX_PRODUITS)
-    int nbProduits = minimumNbProduits + rand() % (MAX_PRODUITS - minimumNbProduits + 1); 
-
-    FILE *ficProduit = fopen("../scenarios/produits.csv", "w");
-    if (ficProduit == NULL){
-        printf("Erreur lors de la création du fichier produits.csv\n");
+    Produit *produits = creerProduits(nbProduits);
+    if (produits == NULL){
         free(etageres);
         return;
     }
 
-    fprintf(ficProduit, "reference;nom;poids_kg;categorie;x;y;stock\n");
-    
-    //Generation des produits
-    for (int i = 0; i < nbProduits; i++){
+    placerProduits(produits, nbProduits, etageres, nbEtageres);
 
-        ModeleProduit modele = modeles[rand() % NB_MODELES];
-        Position position = etageres[rand() % nbEtageres];
-
-        //reference;nom;poids_kg;categorie;x;y;stock
-        fprintf(ficProduit, "P%04d;%s;%.1f;%s;%d;%d;%d\n", i + 1, modele.nom, modele.poids, modele.categorie, position.x, position.y, rand() % (MAX_STOCK + 1));  
-
-
+    if (ecrireProduits("../scenarios/produits.csv", produits, nbProduits)){
+        printf("%d produits generes\n", nbProduits);
     }
-    fclose(ficProduit);
-    free(etageres);
 
-    printf("%d produits generes\n", nbProduits);
+    free(produits);
+    free(etageres);
 }
