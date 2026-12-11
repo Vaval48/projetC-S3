@@ -3,8 +3,10 @@
 #include <time.h>
 #include "generateur-niveaux/generateur-carte.h"
 
-void genererateurCarte(){
-    FILE *fic = fopen("../scenarios/carte.txt", "w");
+void generateurCarte(const char *dossier){
+    char chemin[200];
+    snprintf(chemin, sizeof(chemin), "%s/carte.txt", dossier);
+    FILE *fic = fopen(chemin, "w");
     if (fic == NULL){
         printf("Erreur lors de la création du fichier\n");
         return;

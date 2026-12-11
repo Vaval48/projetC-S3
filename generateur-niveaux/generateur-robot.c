@@ -157,9 +157,11 @@ int ecrireRobots(const char *chemin, Robot *robots, int nbRobots){
     return 1;
 }
 
-void generateurRobot(){
+void generateurRobot(const char *dossier){
+    char chemin[200];
+    snprintf(chemin, sizeof(chemin), "%s/carte.txt", dossier);
     Position_robot *cases = NULL;
-    int nbCases = lireCasesRobots("../scenarios/carte.txt", &cases);
+    int nbCases = lireCasesRobots(chemin, &cases);
 
     if (nbCases < 0){
         return;
@@ -185,9 +187,8 @@ void generateurRobot(){
 
     placerRobots(robots, nbRobots, cases, nbCases);
 
-    if (ecrireRobots("../scenarios/robots.csv", robots, nbRobots)){
-        printf("%d robots generes\n", nbRobots);
-    }
+    snprintf(chemin, sizeof(chemin), "%s/robots.csv", dossier);
+    ecrireRobots(chemin, robots, nbRobots);
 
     free(robots);
     free(cases);

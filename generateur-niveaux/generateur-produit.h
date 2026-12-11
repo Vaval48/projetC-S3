@@ -14,12 +14,12 @@ typedef struct {
     int x;
     int y;
     int stock;
-} Produit;
+} ProduitGen;
 
 int lireEtageres(const char *chemin, Position_produit **etageres);
-Produit *creerProduits(int nbProduits);
-void placerProduits(Produit *produits, int nbProduits, Position_produit *etageres, int nbEtageres);
-int ecrireProduits(const char *chemin, Produit *produits, int nbProduits);
-void generateurProduit();
+ProduitGen *creerProduits(int nbProduits);
+void placerProduits(ProduitGen *produits, int nbProduits, Position_produit *etageres, int nbEtageres);
+int ecrireProduits(const char *chemin, ProduitGen *produits, int nbProduits);
+void generateurProduit(const char *dossier);
 
 #endif

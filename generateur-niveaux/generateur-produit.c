@@ -117,13 +117,13 @@ int lireEtageres(const char *chemin, Position_produit **etageres){
     return nbEtageres;
 }
 
-Produit *creerProduits(int nbProduits){
+ProduitGen *creerProduits(int nbProduits){
     if (nbProduits <= 0 || nbProduits > MAX_PRODUITS){
         printf("Le nombre de produits est invalide\n");
         return NULL;
     }
 
-    Produit *produits = malloc(nbProduits * sizeof(Produit));
+    ProduitGen *produits = malloc(nbProduits * sizeof(ProduitGen));
     if (produits == NULL){
         printf("Erreur d'allocation memoire\n");
         return NULL;
@@ -143,7 +143,7 @@ Produit *creerProduits(int nbProduits){
     return produits;
 }
 
-void placerProduits(Produit *produits, int nbProduits, Position_produit *etageres, int nbEtageres){
+void placerProduits(ProduitGen *produits, int nbProduits, Position_produit *etageres, int nbEtageres){
     if (produits == NULL || etageres == NULL || nbProduits <= 0 || nbEtageres <= 0){
         printf("Probleme avec le nombre de produit ou d'etagere\n");
         return;
@@ -157,7 +157,7 @@ void placerProduits(Produit *produits, int nbProduits, Position_produit *etagere
 }
 
 
-int ecrireProduits(const char *chemin, Produit *produits, int nbProduits){
+int ecrireProduits(const char *chemin, ProduitGen *produits, int nbProduits){
     FILE *ficProduit = fopen(chemin, "w");
     if (ficProduit == NULL){
         printf("Erreur lors de la creation du fichier produits.csv\n");
@@ -177,9 +177,11 @@ int ecrireProduits(const char *chemin, Produit *produits, int nbProduits){
     return 1;
 }
 
-void generateurProduit(){
+void generateurProduit(const char *dossier){
+    char chemin[200];
+    snprintf(chemin, sizeof(chemin), "%s/carte.txt", dossier);
     Position_produit *etageres = NULL;
-    int nbEtageres = lireEtageres("../scenarios/carte.txt", &etageres);
+    int nbEtageres = lireEtageres(chemin, &etageres);
 
     if (nbEtageres < 0){
         return;
@@ -197,7 +199,7 @@ void generateurProduit(){
     }
     int nbProduits = minimumNbProduits + rand() % (MAX_PRODUITS - minimumNbProduits + 1);
 
-    Produit *produits = creerProduits(nbProduits);
+    ProduitGen *produits = creerProduits(nbProduits);
     if (produits == NULL){
         free(etageres);
         return;
@@ -205,9 +207,8 @@ void generateurProduit(){
 
     placerProduits(produits, nbProduits, etageres, nbEtageres);
 
-    if (ecrireProduits("../scenarios/produits.csv", produits, nbProduits)){
-        printf("%d produits generes\n", nbProduits);
-    }
+    snprintf(chemin, sizeof(chemin), "%s/produits.csv", dossier);
+    ecrireProduits(chemin, produits, nbProduits);
 
     free(produits);
     free(etageres);
