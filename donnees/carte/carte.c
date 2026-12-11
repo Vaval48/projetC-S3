@@ -47,12 +47,43 @@ void affichageCarte(const char * carte, int longueur, int largeur){
         return;
     }
 
+    printf("\n\033[1;36m=== CARTE DE L'ENTREPOT ===\033[0m\n\n");
+
     for (int y = 0; y < largeur; y++){
         for (int x = 0; x < longueur; x++){
-            printf("%c", carte[y * longueur + x]);
+            char c = carte[y * longueur + x];
+
+            switch(c){
+                case '#':
+                    printf("\033[1;90m#\033[0m");
+                    break;
+                case 'S':
+                    printf("\033[1;33mS\033[0m");
+                    break;
+                case 'P':
+                    printf("\033[1;32mP\033[0m");
+                    break;
+                case 'C':
+                    printf("\033[1;34mC\033[0m");
+                    break;
+                case 'R':
+                    printf("\033[1;31mR\033[0m");
+                    break;
+                case '>':
+                case '<':
+                case '^':
+                case 'v':
+                    printf("\033[36m%c\033[0m", c);
+                    break;
+                default:
+                    printf("%c", c);
+                    break;
+            }
         }
         printf("\n");
     }
+
+    printf("\n\033[1;90m#\033[0m Mur | \033[1;33mS\033[0m Étagère | \033[1;32mP\033[0m Préparation | \033[1;34mC\033[0m Recharge | \033[1;31mR\033[0m Robot | \033[36m> < ^ v\033[0m Directions\n\n");
 }
 
 int indiceCarte(int x, int y, int longueur){//pour placer les éléments plus rapidement sur la carte (c'est la conversion coordonnées x,y en un indice de tableau simple)//
