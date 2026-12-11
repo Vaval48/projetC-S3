@@ -1,0 +1,5 @@
+*.o
+projetC
+
+scenarios/aleatoire/*.csv
+scenarios/aleatoire/carte.txt
