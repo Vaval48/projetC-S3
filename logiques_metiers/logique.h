@@ -1,6 +1,5 @@
 #ifndef LOGIQUE_H
 #define LOGIQUE_H
-#define AFFICHAGE_ACTIF 1
 #define TICKS_BLOCAGE   20
 #include "donnees/robot/robot.h"
 #include "donnees/produit/produit.h"
@@ -15,6 +14,6 @@ void traiterMission(Robot * r, Produit * produits, int tick);
 void traiterLivraison(Robot * r, const char * carte, int longueurCarte, int tick);
 void simulationRobots(const char * carteOrigine, Robot * robots, Commande * commandes,
                       Produit * produits, int longueurCarte, int largeurCarte,
-                      int tickMax, float vitesse);
+                      int tickMax, float vitesse, int affichage, int pauseTous);
 int toutesCommandesTerminees(Commande *commandes);
 #endif

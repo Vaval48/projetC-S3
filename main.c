@@ -1,39 +1,97 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "menus/menus.h"
 #include "donnees/robot/robot.h"
 #include "donnees/produit/produit.h"
 #include "donnees/commande/commande.h"
 #include "donnees/carte/carte.h"
 #include "logiques_metiers/logique.h"
+#include "generateur-niveaux/generateur-scenario.h"
 
-int main(){
-    float vitesse= 0;
-    while (vitesse < 0.5 || vitesse > 10){
-    printf("Entrez la vitesse de simulation entre 0.5 et 10 (en ticks par seconde) : ");
-    if (scanf("%f", &vitesse) != 1){
-        int c;
-        while ((c = getchar()) != '\n' && c != EOF) {}   // vide la saisie invalide
-        vitesse = 0;
-    }
-    }
-    Robot * listeRobot = creationListeRobot(fopen("scenarios/02_petit/robots.csv","r"));
-    Produit * listeProduit = creationListeProduit(fopen("scenarios/02_petit/produits.csv","r"));
-    Commande * listeCommande = creationListeCommande(fopen("scenarios/02_petit/commandes.csv","r"));
-    afficheListeRobot(listeRobot);
-    afficherListeCommandes(listeCommande);
+#define TICKS_MAX 100000
 
-    int longueur, largeur;
-    char * carte = creationListeCarte(fopen("scenarios/02_petit/carte.txt","r"), &longueur, &largeur);
-    if (carte == NULL){
-        return 1;
+static FILE * ouvrir(const char * dossier, const char * nom){
+    char chemin[200];
+    snprintf(chemin, sizeof(chemin), "%s/%s", dossier, nom);
+    FILE * f = fopen(chemin, "r");
+    if (f == NULL){
+        printf("Erreur : impossible d'ouvrir %s\n", chemin);
+    }
+    return f;
+}
+
+static void libereListeRobot(Robot * r){
+    while (r != NULL){
+        Robot * suivant = r->suivant;
+        free(r);
+        r = suivant;
+    }
+}
+
+static void libereListeProduit(Produit * p){
+    while (p != NULL){
+        Produit * suivant = p->suivant;
+        free(p->nom);
+        free(p);
+        p = suivant;
+    }
+}
+
+static void lancerSimulation(Config * cfg){
+    const char * dossier = dossierNiveau(cfg->niveau);
+
+    if (cfg->aleatoire){
+        dossier = "scenarios/aleatoire";
+        genererScenarioAleatoire(dossier);
     }
 
-    // simulation sur 1300 ticks
-    simulationRobots(carte, listeRobot, listeCommande, listeProduit, longueur, largeur, 100000, vitesse);
+    FILE * fCarte = ouvrir(dossier, "carte.txt");
+    FILE * fRobots = ouvrir(dossier, "robots.csv");
+    FILE * fProduits = ouvrir(dossier, "produits.csv");
+    FILE * fCommandes = ouvrir(dossier, "commandes.csv");
+
+    Robot * robots = NULL;
+    Produit * produits = NULL;
+    Commande * commandes = NULL;
+    char * carte = NULL;
+    int longueur = 0, largeur = 0;
+
+    if (fCarte != NULL && fRobots != NULL && fProduits != NULL && fCommandes != NULL){
+        robots = creationListeRobot(fRobots);
+        produits = creationListeProduit(fProduits);
+        commandes = creationListeCommande(fCommandes);
+        carte = creationListeCarte(fCarte, &longueur, &largeur);
+    }
+    if (fCarte != NULL) fclose(fCarte);
+    if (fRobots != NULL) fclose(fRobots);
+    if (fProduits != NULL) fclose(fProduits);
+    if (fCommandes != NULL) fclose(fCommandes);
+
+    if (carte != NULL){
+        simulationRobots(carte, robots, commandes, produits, longueur, largeur,
+                         TICKS_MAX, cfg->vitesse, cfg->affichage, cfg->pauseTous);
+    } else {
+        printf("Impossible de lancer ce scenario.\n");
+    }
+    attendreEntree();
 
     free(carte);
-    libereListeCommandes(listeCommande);
+    libereListeRobot(robots);
+    libereListeProduit(produits);
+    libereListeCommandes(commandes);
+}
+
+int main(){
+    srand(time(NULL));
+
+    Config cfg;
+    configDefaut(&cfg);
+
+    while (menuPrincipal(&cfg)){
+        lancerSimulation(&cfg);
+    }
+    printf("\nAu revoir !\n");
     return 0;
 }
