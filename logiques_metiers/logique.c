@@ -16,7 +16,22 @@ int affichageActif = 1;   // 1 = affichage tick par tick, 0 = mode rapide + rapp
 #endif
 
 #define BATTERIE_MAX     100
-#define SEUIL_RECHARGE   50    // en dessous, le robot se recharge s'il passe devant une station libre
+#ifndef MARGE_SECURITE
+#define MARGE_SECURITE   20    // réserve gardée pour rentrer en station (stations occupées, détours)
+#endif
+#ifndef MARGE_MISSION
+#define MARGE_MISSION    MARGE_SECURITE   // même marge en mission : sinon le robot abandonnerait un trajet jugé réalisable
+#endif
+#ifndef SEUIL_DYNAMIQUE
+#define SEUIL_DYNAMIQUE  60    // en dessous, le robot tient compte des stations occupées
+#endif
+#ifndef SEUIL_SORTIE
+#define SEUIL_SORTIE     100   // un robot sans mission repart de la station à ce niveau
+#endif
+#ifndef SEUIL_OPPORTUNISTE
+#define SEUIL_OPPORTUNISTE 80  // en dessous, le robot en profite s'il passe devant une station libre
+#endif
+#define DISTANCE_INCONNUE 1000000
 #define VITESSE_RECHARGE 5     // % par tick
 
 // cases où un robot a le droit d'être : flèches + zone de dépôt P + stations de charge C
@@ -50,6 +65,225 @@ static int stationAdjacente(const char * carte, int x, int y, int longueur, int 
         }
     }
     return 0;
+}
+
+// ---------- Calcul des trajets vers les stations de charge ----------
+
+// champDistance[case] = nombre de cases à parcourir (en suivant les flèches, en pouvant
+// descendre dans un couloir 'v' depuis la ligne du haut ou du bas) pour atteindre
+// une case d'où l'on peut entrer dans une station. Calculé une seule fois par simulation.
+static int * champDistance = NULL;
+static const char * champCarte = NULL;
+
+static int estFleche(char c){
+    return c == '>' || c == '<' || c == '^' || c == 'v';
+}
+
+// Cases où un robot peut aller depuis (x, y). Renvoie le nombre de cases (0, 1 ou 2).
+static int successeurs(const char * carte, int x, int y, int longueur, int largeur,
+                       int sx[2], int sy[2]){
+    int n = 0;
+    int nx = x, ny = y;
+    char c = carte[indiceCarte(x, y, longueur)];
+    switch (c){
+        case '>': nx = x + 1; break;
+        case '<': nx = x - 1; break;
+        case '^': ny = y - 1; break;
+        case 'v': ny = y + 1; break;
+        case 'P': ny = y - 1; break;
+        default:  return 0;
+    }
+    if (nx >= 0 && nx < longueur && ny >= 0 && ny < largeur
+        && estFleche(carte[indiceCarte(nx, ny, longueur)])){
+        sx[n] = nx; sy[n] = ny; n++;
+    }
+    // raccourci : descendre dans un couloir 'v' situé juste en dessous
+    if ((c == '>' || c == '<') && y + 1 < largeur
+        && carte[indiceCarte(x, y + 1, longueur)] == 'v'){
+        sx[n] = x; sy[n] = y + 1; n++;
+    }
+    return n;
+}
+
+void libererDistances(void){
+    free(champDistance);
+    champDistance = NULL;
+    champCarte = NULL;
+}
+
+void preparerDistances(const char * carte, int longueur, int largeur){
+    libererDistances();
+    int taille = longueur * largeur;
+    champDistance = malloc(taille * sizeof(int));
+    if (champDistance == NULL){
+        return;
+    }
+    champCarte = carte;
+
+    int sx[2], sy[2], tx, ty;
+    for (int i = 0; i < taille; i++){
+        champDistance[i] = DISTANCE_INCONNUE;
+    }
+    for (int y = 0; y < largeur; y++){
+        for (int x = 0; x < longueur; x++){
+            if (estFleche(carte[indiceCarte(x, y, longueur)])
+                && stationAdjacente(carte, x, y, longueur, largeur, &tx, &ty)){
+                champDistance[indiceCarte(x, y, longueur)] = 0;
+            }
+        }
+    }
+    // on propage jusqu'à ce que plus rien ne change
+    int change = 1;
+    while (change){
+        change = 0;
+        for (int y = 0; y < largeur; y++){
+            for (int x = 0; x < longueur; x++){
+                int n = successeurs(carte, x, y, longueur, largeur, sx, sy);
+                for (int k = 0; k < n; k++){
+                    int d = champDistance[indiceCarte(sx[k], sy[k], longueur)];
+                    int i = indiceCarte(x, y, longueur);
+                    if (d < DISTANCE_INCONNUE && d + 1 < champDistance[i]){
+                        champDistance[i] = d + 1;
+                        change = 1;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// distance (en cases) jusqu'à la station la plus proche depuis (x, y)
+static int distanceStation(const char * carte, int x, int y, int longueur, int largeur){
+    if (champDistance == NULL || champCarte != carte){
+        preparerDistances(carte, longueur, largeur);
+        if (champDistance == NULL){
+            return DISTANCE_INCONNUE;
+        }
+    }
+    return champDistance[indiceCarte(x, y, longueur)];
+}
+
+// Combien de cases jusqu'à une station LIBRE (aucun robot dedans) en suivant les trajets
+// possibles depuis (x0, y0) ? Renvoie DISTANCE_INCONNUE s'il n'y en a pas.
+static int distanceStationLibre(const char * carte, Robot * robots, Robot * moi,
+                                int x0, int y0, int longueur, int largeur){
+    int taille = longueur * largeur;
+    int * dist = malloc(taille * sizeof(int));
+    int * file = malloc(taille * sizeof(int));
+    if (dist == NULL || file == NULL){
+        free(dist);
+        free(file);
+        return DISTANCE_INCONNUE;
+    }
+    for (int i = 0; i < taille; i++){
+        dist[i] = DISTANCE_INCONNUE;
+    }
+    int debut = 0, fin = 0, sx[2], sy[2], ax, ay;
+    int resultat = DISTANCE_INCONNUE;
+    dist[indiceCarte(x0, y0, longueur)] = 0;
+    file[fin++] = indiceCarte(x0, y0, longueur);
+    while (debut < fin && resultat == DISTANCE_INCONNUE){
+        int i = file[debut++];
+        int cx = i % longueur;
+        int cy = i / longueur;
+        if (stationAdjacente(carte, cx, cy, longueur, largeur, &ax, &ay)
+            && !caseOccupee(robots, moi, ax, ay)){
+            resultat = dist[i];
+            break;
+        }
+        int n = successeurs(carte, cx, cy, longueur, largeur, sx, sy);
+        for (int k = 0; k < n; k++){
+            int j = indiceCarte(sx[k], sy[k], longueur);
+            if (dist[j] == DISTANCE_INCONNUE){
+                dist[j] = dist[i] + 1;
+                file[fin++] = j;
+            }
+        }
+    }
+    free(dist);
+    free(file);
+    return resultat;
+}
+
+// Coût d'une ligne de commande depuis (x, y) : cases jusqu'à une case d'où l'on peut
+// prélever le produit (étagère en ex, ey), puis cases pour rejoindre une station.
+// Renvoie DISTANCE_INCONNUE si l'étagère est inatteignable.
+static int coutMission(const char * carte, int x, int y, int ex, int ey,
+                       int longueur, int largeur){
+    if (distanceStation(carte, x, y, longueur, largeur) == DISTANCE_INCONNUE
+        && champDistance == NULL){
+        return DISTANCE_INCONNUE;
+    }
+    int taille = longueur * largeur;
+    int * aller = malloc(taille * sizeof(int));
+    int * file = malloc(taille * sizeof(int));
+    if (aller == NULL || file == NULL){
+        free(aller);
+        free(file);
+        return DISTANCE_INCONNUE;
+    }
+    for (int i = 0; i < taille; i++){
+        aller[i] = DISTANCE_INCONNUE;
+    }
+    int debut = 0, fin = 0, sx[2], sy[2];
+    aller[indiceCarte(x, y, longueur)] = 0;
+    file[fin++] = indiceCarte(x, y, longueur);
+    int meilleur = DISTANCE_INCONNUE;
+    while (debut < fin){
+        int i = file[debut++];
+        int cx = i % longueur;
+        int cy = i / longueur;
+        if (abs(cx - ex) + abs(cy - ey) == 1 && champDistance[i] < DISTANCE_INCONNUE){
+            int total = aller[i] + champDistance[i];
+            if (total < meilleur){
+                meilleur = total;
+            }
+        }
+        int n = successeurs(carte, cx, cy, longueur, largeur, sx, sy);
+        for (int k = 0; k < n; k++){
+            int j = indiceCarte(sx[k], sy[k], longueur);
+            if (aller[j] == DISTANCE_INCONNUE){
+                aller[j] = aller[i] + 1;
+                file[fin++] = j;
+            }
+        }
+    }
+    free(aller);
+    free(file);
+    return meilleur;
+}
+
+// Une ligne de commande est-elle réalisable avec une batterie pleine ?
+// Appelée quand le robot est devant une station : sinon la commande est refusée.
+void verifierMissionsRealisables(Robot * robots, const char * carte, Produit * produits,
+                                 int longueur, int largeur, int tick){
+    for (Robot * r = robots; r != NULL; r = r->suivant){
+        if (r->etat != EN_MISSION || r->ligne == NULL || r->commande == NULL){
+            continue;
+        }
+        if (r->x < 0 || r->x >= longueur || r->y < 0 || r->y >= largeur
+            || distanceStation(carte, r->x, r->y, longueur, largeur) != 0){
+            continue;                                    // on vérifie devant une station
+        }
+        Produit * p = rechercherProduitReference(produits, r->ligne->produit);
+        if (p == NULL){
+            continue;
+        }
+        int cout = coutMission(carte, r->x, r->y, p->Xetagere, p->Yetagere, longueur, largeur);
+        // +1 pour sortir de la station, +1 pour y rentrer, + la marge de sécurité
+        if (cout == DISTANCE_INCONNUE || cout + 4 + MARGE_MISSION > BATTERIE_MAX){
+            if (affichageActif){
+                printf("commande %d refusee : etagere de %s hors de portee (batterie)\n",
+                       r->commande->id, p->reference);
+            }
+            r->commande->etat = REFUSEE;
+            r->commande->tick_fin = tick;
+            r->commande = NULL;
+            r->ligne = NULL;
+            r->charge = 0;
+            r->etat = LIBRE;
+        }
+    }
 }
 
 //a utiliser sur des copies de carte , on veut garder la carte d'origine pour ne pas écraser de caractères des couloirs//
@@ -123,22 +357,114 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
         }
 
         // livraison : descendre en zone P si elle est juste en dessous
+        int descenteP = 0;
         if ((c == '>' || c == '<')
             && r->etat == EN_LIVRAISON
             && r->y + 1 < largeurCarte
             && carte[indiceCarte(r->x, r->y + 1, longueurCarte)] == 'P'){
             nx = r->x;
             ny = r->y + 1;
+            descenteP = 1;
         }
 
-        // recharge : batterie basse et station libre juste à côté
+        // ----- batterie : on calcule si elle suffit pour rejoindre une station -----
         int sx, sy;
-        if ((c == '>' || c == '<' || c == '^' || c == 'v')
-            && r->batterie <= SEUIL_RECHARGE
+        int dist = DISTANCE_INCONNUE;
+        if (estFleche(c)){
+            dist = distanceStation(carte, r->x, r->y, longueurCarte, largeurCarte);
+        }
+        // trajet jusqu'à la station + 1 (entrée) + marge de sécurité
+        int surAcces = (dist == 0);                      // une station est juste à côté
+        int versStation = 0;
+        if (dist < DISTANCE_INCONNUE){
+            int reste = dist;                            // cases avant d'atteindre une station
+            if (surAcces){
+                // devant une station : si je ne m'arrête pas ici, jusqu'où ma batterie doit-elle tenir ?
+                int cx[2], cy[2];
+                int n = successeurs(carte, r->x, r->y, longueurCarte, largeurCarte, cx, cy);
+                reste = DISTANCE_INCONNUE;
+                for (int k = 0; k < n; k++){
+                    int d = champDistance[indiceCarte(cx[k], cy[k], longueurCarte)];
+                    if (d < DISTANCE_INCONNUE && d + 1 < reste){
+                        reste = d + 1;
+                    }
+                }
+            }
+            // trajet jusqu'à la station + 1 (entrée) + marge de sécurité
+            int marge = (r->etat == EN_MISSION && r->ligne != NULL) ? MARGE_MISSION : MARGE_SECURITE;
+            versStation = (reste >= DISTANCE_INCONNUE || r->batterie <= reste + 1 + marge);
+        }
+
+        // même calcul, mais en ne comptant que les stations libres en ce moment :
+        // si les plus proches sont occupées, la batterie doit tenir jusqu'à une station libre
+        if (!versStation && estFleche(c) && r->batterie <= SEUIL_DYNAMIQUE){
+            int libre = distanceStationLibre(carte, listeRobots, r, r->x, r->y,
+                                             longueurCarte, largeurCarte);
+            int marge = (r->etat == EN_MISSION && r->ligne != NULL) ? MARGE_MISSION : MARGE_SECURITE;
+            versStation = (libre >= DISTANCE_INCONNUE || r->batterie <= libre + 1 + marge);
+        }
+
+        // avant de partir en mission : la batterie suffit-elle pour aller prélever et revenir ?
+        int missionTropLongue = 0;
+        if (surAcces && r->etat == EN_MISSION && r->ligne != NULL && r->batterie < BATTERIE_MAX){
+            Produit * pm = rechercherProduitReference(produits, r->ligne->produit);
+            if (pm != NULL){
+                int cout = coutMission(carte, r->x, r->y, pm->Xetagere, pm->Yetagere,
+                                       longueurCarte, largeurCarte);
+                missionTropLongue = (cout < DISTANCE_INCONNUE
+                                     && r->batterie < cout + 3 + MARGE_MISSION);
+            }
+        }
+
+        if (surAcces
+            && r->batterie < BATTERIE_MAX
+            && (versStation || missionTropLongue || r->batterie <= SEUIL_OPPORTUNISTE)
             && stationAdjacente(carte, r->x, r->y, longueurCarte, largeurCarte, &sx, &sy)
             && !caseOccupee(listeRobots, r, sx, sy)){
-            nx = sx;
+            nx = sx;                                     // on entre en station
             ny = sy;
+        } else if (versStation && !surAcces && !(descenteP && r->batterie >= dist + 1 + 2 + 3)){
+            // il faut rentrer : on prend le chemin le plus court (couloir compris)
+            int cx[2], cy[2];
+            int n = successeurs(carte, r->x, r->y, longueurCarte, largeurCarte, cx, cy);
+            int meilleur = DISTANCE_INCONNUE;
+            for (int k = 0; k < n; k++){
+                int d = champDistance[indiceCarte(cx[k], cy[k], longueurCarte)];
+                if (d < meilleur){
+                    meilleur = d;
+                    nx = cx[k];
+                    ny = cy[k];
+                }
+            }
+        }
+
+        // file d'attente : un robot qui doit se recharger attend (sans consommer) avant la case
+        // d'accès si la station est occupée, au lieu de la dépasser et de tomber en panne
+        if (versStation && !surAcces && (nx != r->x || ny != r->y)
+            && nx >= 0 && nx < longueurCarte && ny >= 0 && ny < largeurCarte
+            && estFleche(carte[indiceCarte(nx, ny, longueurCarte)])
+            && stationAdjacente(carte, nx, ny, longueurCarte, largeurCarte, &sx, &sy)
+            && caseOccupee(listeRobots, r, sx, sy)){
+            // il n'attend que s'il ne peut pas atteindre une autre station libre avec sa batterie
+            int libre = distanceStationLibre(carte, listeRobots, r, nx, ny,
+                                             longueurCarte, largeurCarte);
+            if (libre >= DISTANCE_INCONNUE || r->batterie < 1 + libre + 1 + 3){
+                nx = r->x;
+                ny = r->y;
+            }
+        }
+
+        // échange avec le robot qui sort de la zone P pendant que j'y entre (sinon blocage mutuel)
+        if (nx == r->x && ny == r->y + 1 && nx >= 0 && nx < longueurCarte && ny < largeurCarte
+            && carte[indiceCarte(nx, ny, longueurCarte)] == 'P'){
+            for (Robot * q = listeRobots; q != NULL; q = q->suivant){
+                if (q != r && q->x == nx && q->y == ny && q->etat != EN_PANNE && q->etat != EN_CHARGE){
+                    q->x = r->x;                         // il remonte sur la case que je quitte
+                    q->y = r->y;
+                    q->batterie--;
+                    break;
+                }
+            }
         }
 
         // le déplacement n'a lieu que si la case est dans la carte et libre
@@ -163,9 +489,12 @@ void gestionBatterie(Robot * robots, const char * carte, int longueurCarte){
     for (Robot * r = robots; r != NULL; r = r->suivant){
         if (r->etat == EN_CHARGE){
             r->batterie += VITESSE_RECHARGE;
-            if (r->batterie >= BATTERIE_MAX){
-                r->batterie = BATTERIE_MAX;
-                r->etat = r->etatAvant;                  // repart à 100 %
+            int seuil = (r->etatAvant == EN_MISSION) ? BATTERIE_MAX : SEUIL_SORTIE;
+            if (r->batterie >= seuil){
+                if (r->batterie > BATTERIE_MAX){
+                    r->batterie = BATTERIE_MAX;
+                }
+                r->etat = r->etatAvant;                  // repart avec une batterie suffisante
             }
         } else if (r->etat != EN_PANNE && r->batterie <= 0
                    && carte[indiceCarte(r->x, r->y, longueurCarte)] != 'C'){
@@ -393,6 +722,7 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
     }
 
     affichageActif = affichage;
+    preparerDistances(carteOrigine, longueurCarte, largeurCarte);   // trajets vers les stations
 
     Historique historique;
     historiqueInit(&historique, robots, commandes, produits);
@@ -431,6 +761,7 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
             }
         }
 
+        verifierMissionsRealisables(robots, carteOrigine, produits, longueurCarte, largeurCarte, tick);
         deplacementRobot(carteOrigine, robots, produits, longueurCarte, largeurCarte);
         gestionBatterie(robots, carteOrigine, longueurCarte);
 
@@ -473,6 +804,7 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
     }
 
     historiqueLibere(&historique);
+    libererDistances();
 
     if (!retourMenu) {
         afficherStatistiques(commandes, robots, tickFinal, motif);

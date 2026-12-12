@@ -16,4 +16,9 @@ void simulationRobots(const char * carteOrigine, Robot * robots, Commande * comm
                       Produit * produits, int longueurCarte, int largeurCarte,
                       int tickMax, float vitesse, int affichage, int pauseTous);
 int toutesCommandesTerminees(Commande *commandes);
+void gestionBatterie(Robot * robots, const char * carte, int longueurCarte);
+void preparerDistances(const char * carte, int longueur, int largeur);
+void libererDistances(void);
+void verifierMissionsRealisables(Robot * robots, const char * carte, Produit * produits,
+                                 int longueur, int largeur, int tick);
 #endif
