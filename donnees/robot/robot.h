@@ -35,6 +35,7 @@ struct Robot{
     float batterie;               // en %, décimale : un robot perd 0,1 à 0,3 % par case
     ETAT_ROBOT etatAvant;
     float charge; //charge en kg (!= de batterie)
+    int distance;                 // cases parcourues depuis le début (statistiques)
     Robot * suivant;
     ElementPile * bac;
     Commande * commande;          // commande en cours (NULL si aucune)

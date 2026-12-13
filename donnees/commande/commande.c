@@ -242,11 +242,57 @@ Commande * prochaineCommande(Commande * commandes){
     return choix;
 }
 
-void affectationCommandes(Robot * robots, Commande * commandes){
+// Stock réellement disponible pour un produit : stock en rayon moins ce que les robots
+// en cours de mission ont encore à prélever (réservé pour eux).
+static int stockDisponible(Robot * robots, Produit * p){
+    int disponible = p->stock;
+    for (Robot * r = robots; r != NULL; r = r->suivant){
+        if (r->commande == NULL){
+            continue;
+        }
+        for (LigneCommande * l = r->ligne; l != NULL; l = l->suivant){
+            if (strcmp(l->produit, p->reference) == 0){
+                disponible -= l->quantite;
+            }
+        }
+    }
+    return disponible;
+}
+
+// 1 si le stock permet de préparer toute la commande (quantités d'un même produit cumulées)
+static int stockSuffisant(Robot * robots, Produit * produits, Commande * c){
+    for (LigneCommande * l = c->lignes; l != NULL; l = l->suivant){
+        Produit * p = produits;
+        while (p != NULL && strcmp(p->reference, l->produit) != 0){
+            p = p->suivant;
+        }
+        if (p == NULL){
+            return 0;                          // produit inconnu
+        }
+        int besoin = 0;
+        for (LigneCommande * m = c->lignes; m != NULL; m = m->suivant){
+            if (strcmp(m->produit, l->produit) == 0){
+                besoin += m->quantite;
+            }
+        }
+        if (stockDisponible(robots, p) < besoin){
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void affectationCommandes(Robot * robots, Commande * commandes, Produit * produits, int tick){
     for (Robot * r = robots; r != NULL; r = r->suivant){
         if (r->etat != LIBRE) continue;
 
         Commande * c = prochaineCommande(commandes);
+        // une commande dont le stock est insuffisant est refusée : on passe à la suivante
+        while (c != NULL && !stockSuffisant(robots, produits, c)){
+            c->etat = REFUSEE;
+            c->tick_fin = tick;
+            c = prochaineCommande(commandes);
+        }
         if (c == NULL) return;                 // plus de commande en attente
 
         c->etat = EN_PREPARATION;              // tout de suite : un seul robot la prend

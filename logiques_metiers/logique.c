@@ -494,6 +494,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
                     q->x = r->x;                         // il remonte sur la case que je quitte
                     q->y = r->y;
                     q->batterie -= consoParCase(q->type);
+            q->distance++;
                     break;
                 }
             }
@@ -507,6 +508,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             r->x = nx;
             r->y = ny;
             r->batterie -= consoParCase(r->type);        // 0,1 / 0,2 / 0,3 % par case selon le type
+            r->distance++;
 
             if (carte[indiceCarte(nx, ny, longueurCarte)] == 'C'){
                 r->etatAvant = r->etat;                  // on mémorise pour la reprise
@@ -611,39 +613,42 @@ void traiterLivraison(Robot * r, const char * carte, int longueurCarte, int tick
 
 void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal, const char * motif) {
 
-    int total = 0;
-    int terminees = 0;
-    int refusees = 0;
-    int enCours = 0;
-
-    int nbRobots = 0;
-    int nbPannes = 0;
+    int total = 0, terminees = 0, refusees = 0, enCours = 0;
+    int enRetard = 0;                 // terminées après l'échéance, ou pas finies alors qu'elle est dépassée
+    long sommeTemps = 0;              // somme (tick_fin - tick d'arrivée) des commandes terminées
+    int nbRobots = 0, nbPannes = 0;
+    long distanceTotale = 0;
     float poidsTotal = 0;
 
-    // Statistiques des commandes
     for (Commande *c = commandes; c != NULL; c = c->suivant) {
         total++;
         if (c->etat == TERMINEE) {
             terminees++;
+            sommeTemps += c->tick_fin - c->tickarrive;
+            if (c->tick_fin > c->echeance) {
+                enRetard++;
+            }
         }
         else if (c->etat == REFUSEE) {
             refusees++;
         }
         else {
             enCours++;
+            if (c->etat != A_VENIR && tickFinal > c->echeance) {
+                enRetard++;
+            }
         }
     }
 
-    // Statistiques des robots
     for (Robot *r = robots; r != NULL; r = r->suivant) {
         nbRobots++;
         poidsTotal += r->charge;
+        distanceTotale += r->distance;
         if (r->etat == EN_PANNE) {
             nbPannes++;
         }
     }
 
-    // Affichage
     printf("\n");
     printf("========================================\n");
     printf("       STATISTIQUES DE FIN\n");
@@ -651,13 +656,20 @@ void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal, con
 
     printf("Nombre total de commandes : %d\n", total);
     printf("Commandes terminees       : %d\n", terminees);
+    printf("Commandes en retard       : %d\n", enRetard);
     printf("Commandes refusees        : %d\n", refusees);
     printf("Commandes restantes       : %d\n", enCours);
+    if (terminees > 0) {
+        printf("Temps moyen de preparation: %.1f ticks\n", (float)sommeTemps / terminees);
+    } else {
+        printf("Temps moyen de preparation: -\n");
+    }
 
     printf("----------------------------------------\n");
 
     printf("Nombre total de robots    : %d\n", nbRobots);
     printf("Robots en panne           : %d\n", nbPannes);
+    printf("Distance totale parcourue : %ld cases\n", distanceTotale);
     printf("Poids actuellement transporte : %.2f kg\n", poidsTotal);
 
     printf("----------------------------------------\n");
@@ -666,10 +678,8 @@ void afficherStatistiques(Commande *commandes, Robot *robots, int tickFinal, con
     printf("Motif de fin : %s\n", motif);
 
     if (total > 0) {
-        printf("Taux de reussite : %.2f %%\n",
-               (float)terminees / total * 100);
-        printf("Taux de refus    : %.2f %%\n",
-               (float)refusees / total * 100);
+        printf("Taux de reussite : %.2f %%\n", (float)terminees / total * 100);
+        printf("Taux de refus    : %.2f %%\n", (float)refusees / total * 100);
     }
 
     printf("========================================\n");
@@ -836,7 +846,7 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
     for (int tick = 0; tick < tickMax; tick++) {
 
         arriveeCommandes(commandes, tick);
-        affectationCommandes(robots, commandes);
+        affectationCommandes(robots, commandes, produits, tick);
 
         if (affichageActif) {
             // on mémorise le tick (sauf si on vient de reprendre sur un tick déjà mémorisé)

@@ -43,6 +43,7 @@ Robot * ajoutRobot(Robot * liste, const char * id, TYPE_ROBOT type, int x, int y
     nouveau->suivant = NULL;
     nouveau->etat = LIBRE;
     nouveau->charge = 0;
+    nouveau->distance = 0;
     nouveau->bac = NULL;
     nouveau->commande = NULL;
     nouveau->ligne = NULL;

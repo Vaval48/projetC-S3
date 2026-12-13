@@ -12,6 +12,7 @@ typedef struct{
     int y;
     float batterie;
     float charge;
+    int distance;
     ETAT_ROBOT etat;
     ETAT_ROBOT etatAvant;
     Commande * commande;

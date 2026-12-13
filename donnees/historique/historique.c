@@ -50,6 +50,7 @@ int historiqueAjouter(Historique * h, int tick, int ticksDepuisPanne, Robot * ro
         n->robots[i].y = r->y;
         n->robots[i].batterie = r->batterie;
         n->robots[i].charge = r->charge;
+        n->robots[i].distance = r->distance;
         n->robots[i].etat = r->etat;
         n->robots[i].etatAvant = r->etatAvant;
         n->robots[i].commande = r->commande;
@@ -108,6 +109,7 @@ static void restaurer(NoeudHisto * n, Robot * robots, Commande * commandes, Prod
         r->y = n->robots[i].y;
         r->batterie = n->robots[i].batterie;
         r->charge = n->robots[i].charge;
+        r->distance = n->robots[i].distance;
         r->etat = n->robots[i].etat;
         r->etatAvant = n->robots[i].etatAvant;
         r->commande = n->robots[i].commande;

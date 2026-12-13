@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include "donnees/case.h"
 #include "donnees/robot/robot.h"
+#include "donnees/produit/produit.h"
 typedef struct Commande Commande;
 typedef struct Station Station;
 
@@ -59,7 +60,7 @@ void afficherListeCommandes(Commande * liste);
 void libereListeCommandes(Commande * liste);
 Commande * creationListeCommande(FILE * fichier);
 void arriveeCommandes(Commande * commandes, int tick);
-void affectationCommandes(Robot * robots, Commande * commandes);
+void affectationCommandes(Robot * robots, Commande * commandes, Produit * produits, int tick);
 Commande * prochaineCommande(Commande * commandes);
 
 #endif

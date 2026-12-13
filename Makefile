@@ -7,13 +7,14 @@ SRC = main.c affichages/affichages.c menus/menus.c donnees/robot/robot.c donnees
 
 
 OBJ = $(SRC:.c=.o)
+HDR = $(wildcard *.h */*.h */*/*.h)
 
 all: $(EXEC)
 
 $(EXEC): $(OBJ)
 	$(CC) $(CFLAGS) -o $(EXEC) $(OBJ)
 
-%.o: %.c
+%.o: %.c $(HDR)
 	$(CC) $(CFLAGS) -I. -c $< -o $@
 
 clean:
