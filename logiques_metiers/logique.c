@@ -86,8 +86,6 @@ static int stationAdjacente(const char * carte, int x, int y, int longueur, int 
     return 0;
 }
 
-// ---------- Calcul des trajets vers les stations de charge ----------
-
 // champDistance[case] = nombre de cases à parcourir (en suivant les flèches, en pouvant
 // descendre dans un couloir 'v' depuis la ligne du haut ou du bas) pour atteindre
 // une case d'où l'on peut entrer dans une station. Calculé une seule fois par simulation.

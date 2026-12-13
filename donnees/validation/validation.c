@@ -71,7 +71,6 @@ static int estReel(const char * s){
     return *fin == '\0';
 }
 
-/* ---------------- carte ---------------- */
 
 static char * carteValide = NULL;
 static int carteL = 0, carteH = 0;
@@ -190,8 +189,6 @@ static void validerCarte(void){
     }
 }
 
-/* ---------------- robots ---------------- */
-
 static void validerRobots(void){
     FILE * f = ouvrirFichier("robots.csv");
     if (f == NULL) return;
@@ -261,7 +258,6 @@ static void validerRobots(void){
     if (nb == 0) erreur(0, "%s", "aucun robot dans le fichier");
 }
 
-/* ---------------- produits ---------------- */
 
 static char refs[MAX_REFS][20];
 static int nbRefs = 0;
@@ -321,8 +317,6 @@ static void validerProduits(void){
     }
     fclose(f);
 }
-
-/* ---------------- commandes ---------------- */
 
 static int refConnue(const char * ref){
     for (int i = 0; i < nbRefs; i++){

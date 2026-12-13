@@ -47,11 +47,9 @@ void libereLignesCommande(LigneCommande * liste){
     }
 }
 
-/* Découpe "P0001x4|P0002x1" et construit la liste de lignes */
 LigneCommande * parseLignes(char * texte){
     LigneCommande * lignes = NULL;
 
-    // retire un éventuel \r (fichier Windows)
     texte[strcspn(texte, "\r\n")] = '\0';
 
     char * token = strtok(texte, "|");
@@ -68,7 +66,6 @@ LigneCommande * parseLignes(char * texte){
     return lignes;
 }
 
-/* ---------- Commandes ---------- */
 
 Commande * ajoutCommande(Commande * liste, int id, int tickarrive,
      PRIORITE priorite, int echeance, Station * station_affectee,
