@@ -16,8 +16,13 @@ int affichageActif = 1;   // 1 = affichage tick par tick, 0 = mode rapide + rapp
 #endif
 
 #define BATTERIE_MAX     100
+// Consommation : un robot perd ce pourcentage de batterie par case parcourue (sujet).
+#define CONSO_LEGER      0.1f
+#define CONSO_STANDARD   0.2f
+#define CONSO_LOURD      0.3f
+
 #ifndef MARGE_SECURITE
-#define MARGE_SECURITE   20    // réserve gardée pour rentrer en station (stations occupées, détours)
+#define MARGE_SECURITE   20    // réserve (en CASES) gardée pour rentrer en station : stations occupées, détours
 #endif
 #ifndef MARGE_MISSION
 #define MARGE_MISSION    MARGE_SECURITE   // même marge en mission : sinon le robot abandonnerait un trajet jugé réalisable
@@ -29,10 +34,24 @@ int affichageActif = 1;   // 1 = affichage tick par tick, 0 = mode rapide + rapp
 #define SEUIL_SORTIE     100   // un robot sans mission repart de la station à ce niveau
 #endif
 #ifndef SEUIL_OPPORTUNISTE
-#define SEUIL_OPPORTUNISTE 80  // en dessous, le robot en profite s'il passe devant une station libre
+#define SEUIL_OPPORTUNISTE 50  // en dessous, le robot en profite s'il passe devant une station libre
 #endif
 #define DISTANCE_INCONNUE 1000000
 #define VITESSE_RECHARGE 5     // % par tick
+
+// pourcentage de batterie consommé par case selon le type de robot
+static float consoParCase(TYPE_ROBOT t){
+    switch (t){
+        case LEGER:    return CONSO_LEGER;
+        case STANDARD: return CONSO_STANDARD;
+        default:       return CONSO_LOURD;
+    }
+}
+
+// batterie nécessaire (en %) pour parcourir 'cases' cases avec ce robot
+static float batterieNecessaire(const Robot * r, int cases){
+    return cases * consoParCase(r->type);
+}
 
 // cases où un robot a le droit d'être : flèches + zone de dépôt P + stations de charge C
 static int estCaseRobot(char c){
@@ -271,7 +290,7 @@ void verifierMissionsRealisables(Robot * robots, const char * carte, Produit * p
         }
         int cout = coutMission(carte, r->x, r->y, p->Xetagere, p->Yetagere, longueur, largeur);
         // +1 pour sortir de la station, +1 pour y rentrer, + la marge de sécurité
-        if (cout == DISTANCE_INCONNUE || cout + 4 + MARGE_MISSION > BATTERIE_MAX){
+        if (cout == DISTANCE_INCONNUE || batterieNecessaire(r, cout + 4 + MARGE_MISSION) > BATTERIE_MAX){
             if (affichageActif){
                 printf("commande %d refusee : etagere de %s hors de portee (batterie)\n",
                        r->commande->id, p->reference);
@@ -392,7 +411,8 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             }
             // trajet jusqu'à la station + 1 (entrée) + marge de sécurité
             int marge = (r->etat == EN_MISSION && r->ligne != NULL) ? MARGE_MISSION : MARGE_SECURITE;
-            versStation = (reste >= DISTANCE_INCONNUE || r->batterie <= reste + 1 + marge);
+            versStation = (reste >= DISTANCE_INCONNUE
+                           || r->batterie <= batterieNecessaire(r, reste + 1 + marge));
         }
 
         // même calcul, mais en ne comptant que les stations libres en ce moment :
@@ -401,7 +421,8 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             int libre = distanceStationLibre(carte, listeRobots, r, r->x, r->y,
                                              longueurCarte, largeurCarte);
             int marge = (r->etat == EN_MISSION && r->ligne != NULL) ? MARGE_MISSION : MARGE_SECURITE;
-            versStation = (libre >= DISTANCE_INCONNUE || r->batterie <= libre + 1 + marge);
+            versStation = (libre >= DISTANCE_INCONNUE
+                           || r->batterie <= batterieNecessaire(r, libre + 1 + marge));
         }
 
         // avant de partir en mission : la batterie suffit-elle pour aller prélever et revenir ?
@@ -412,7 +433,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
                 int cout = coutMission(carte, r->x, r->y, pm->Xetagere, pm->Yetagere,
                                        longueurCarte, largeurCarte);
                 missionTropLongue = (cout < DISTANCE_INCONNUE
-                                     && r->batterie < cout + 3 + MARGE_MISSION);
+                                     && r->batterie < batterieNecessaire(r, cout + 3 + MARGE_MISSION));
             }
         }
 
@@ -423,7 +444,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             && !caseOccupee(listeRobots, r, sx, sy)){
             nx = sx;                                     // on entre en station
             ny = sy;
-        } else if (versStation && !surAcces && !(descenteP && r->batterie >= dist + 1 + 2 + 3)){
+        } else if (versStation && !surAcces && !(descenteP && r->batterie >= batterieNecessaire(r, dist + 1 + 2 + 3))){
             // il faut rentrer : on prend le chemin le plus court (couloir compris)
             int cx[2], cy[2];
             int n = successeurs(carte, r->x, r->y, longueurCarte, largeurCarte, cx, cy);
@@ -448,7 +469,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             // il n'attend que s'il ne peut pas atteindre une autre station libre avec sa batterie
             int libre = distanceStationLibre(carte, listeRobots, r, nx, ny,
                                              longueurCarte, largeurCarte);
-            if (libre >= DISTANCE_INCONNUE || r->batterie < 1 + libre + 1 + 3){
+            if (libre >= DISTANCE_INCONNUE || r->batterie < batterieNecessaire(r, 1 + libre + 1 + 3)){
                 nx = r->x;
                 ny = r->y;
             }
@@ -461,7 +482,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
                 if (q != r && q->x == nx && q->y == ny && q->etat != EN_PANNE && q->etat != EN_CHARGE){
                     q->x = r->x;                         // il remonte sur la case que je quitte
                     q->y = r->y;
-                    q->batterie--;
+                    q->batterie -= consoParCase(q->type);
                     break;
                 }
             }
@@ -474,7 +495,7 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
             && !caseOccupee(listeRobots, r, nx, ny)){
             r->x = nx;
             r->y = ny;
-            r->batterie--;                               // 1 % par case parcourue
+            r->batterie -= consoParCase(r->type);        // 0,1 / 0,2 / 0,3 % par case selon le type
 
             if (carte[indiceCarte(nx, ny, longueurCarte)] == 'C'){
                 r->etatAvant = r->etat;                  // on mémorise pour la reprise
@@ -496,8 +517,9 @@ void gestionBatterie(Robot * robots, const char * carte, int longueurCarte){
                 }
                 r->etat = r->etatAvant;                  // repart avec une batterie suffisante
             }
-        } else if (r->etat != EN_PANNE && r->batterie <= 0
+        } else if (r->etat != EN_PANNE && r->batterie <= 0.0f
                    && carte[indiceCarte(r->x, r->y, longueurCarte)] != 'C'){
+            r->batterie = 0.0f;
             r->etat = EN_PANNE;                          // définitif : il bloque sa case
         }
     }
@@ -664,7 +686,7 @@ void afficherTick(const char * carteOrigine, char * copie, Robot * robots, Produ
     affichageCarte(copie, longueurCarte, largeurCarte);
 
     for (Robot * r = robots; r != NULL; r = r->suivant){
-        printf("robot %s (%d,%d) etat=%d batterie=%d%% poids=%.2f kg ligne=%s",
+        printf("robot %s (%d,%d) etat=%d batterie=%.1f%% poids=%.2f kg ligne=%s",
                r->id, r->x, r->y, r->etat, r->batterie, r->charge,
                r->ligne ? r->ligne->produit : "aucune");
 

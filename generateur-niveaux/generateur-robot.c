@@ -148,7 +148,7 @@ int ecrireRobots(const char *chemin, Robot *robots, int nbRobots){
             type = "LOURD";
         }
 
-        fprintf(ficRobot, "%s;%s;%d;%d;%d\n",
+        fprintf(ficRobot, "%s;%s;%d;%d;%.0f\n",
                 robots[i].id, type, robots[i].x,
                 robots[i].y, robots[i].batterie);
     }

@@ -28,7 +28,7 @@ const char * nomTypeRobot(TYPE_ROBOT t){ //va lire le type du robot pour le renv
     }
 }
 
-Robot * ajoutRobot(Robot * liste, const char * id, TYPE_ROBOT type, int x, int y, int batterie){//ajout classique d'un élément d'une liste chainée//
+Robot * ajoutRobot(Robot * liste, const char * id, TYPE_ROBOT type, int x, int y, float batterie){//ajout classique d'un élément d'une liste chainée//
     Robot * nouveau = malloc(sizeof(Robot));
     if (nouveau == NULL){
         printf("erreur d'allocation\n");
@@ -69,7 +69,8 @@ Robot * creationListeRobot(FILE * robot){
     char id[10];
     char typeTexte[20];
     TYPE_ROBOT type;
-    int x, y, batterie;
+    int x, y;
+    float batterie;
     int c;
     Robot * tete = NULL;
 
@@ -77,7 +78,7 @@ Robot * creationListeRobot(FILE * robot){
     while ((c = fgetc(robot)) != '\n' && c != EOF) {
     }
 
-    while (fscanf(robot, " %9[^;];%19[^;];%d;%d;%d", id, typeTexte, &x, &y, &batterie) == 5){
+    while (fscanf(robot, " %9[^;];%19[^;];%d;%d;%f", id, typeTexte, &x, &y, &batterie) == 5){
         if (convertirTypeRobot(typeTexte, &type)){
             tete = ajoutRobot(tete, id, type, x, y, batterie);
         } else {
@@ -95,7 +96,7 @@ void afficheListeRobot(Robot * liste){ // surtout pour tester le chargement
     }
     Robot * tmp = liste;
     while (tmp != NULL){
-        printf("id : %s , type de robot : %s , x : %d , y : %d , batterie : %d\n",
+        printf("id : %s , type de robot : %s , x : %d , y : %d , batterie : %.1f\n",
                tmp->id, nomTypeRobot(tmp->type), tmp->x, tmp->y, tmp->batterie);
         tmp = tmp->suivant;
     }
