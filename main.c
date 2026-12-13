@@ -10,7 +10,7 @@
 #include "logiques_metiers/logique.h"
 #include "generateur-niveaux/generateur-scenario.h"
 
-#define TICKS_MAX 1000000
+#define TICKS_MAX 500000
 
 static FILE * ouvrir(const char * dossier, const char * nom){
     char chemin[200];
