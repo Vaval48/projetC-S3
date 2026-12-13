@@ -8,6 +8,7 @@
 #include "donnees/commande/commande.h"
 #include "donnees/carte/carte.h"
 #include "logiques_metiers/logique.h"
+#include "donnees/validation/validation.h"
 #include "generateur-niveaux/generateur-scenario.h"
 
 #define TICKS_MAX 500000
@@ -39,12 +40,21 @@ static void libereListeProduit(Produit * p){
     }
 }
 
+static int erreurScenario = 0;
+
 static void lancerSimulation(Config * cfg){
     const char * dossier = dossierNiveau(cfg->niveau);
 
     if (cfg->aleatoire){
         dossier = "scenarios/aleatoire";
         genererScenarioAleatoire(dossier);
+    }
+
+    if (validerScenario(dossier) > 0){
+        printf("Scenario invalide : simulation annulee.\n");
+        erreurScenario = 1;
+        attendreEntree();
+        return;
     }
 
     FILE * fCarte = ouvrir(dossier, "carte.txt");
@@ -93,5 +103,5 @@ int main(){
         lancerSimulation(&cfg);
     }
     printf("\nAu revoir !\n");
-    return 0;
+    return erreurScenario ? 1 : 0;
 }

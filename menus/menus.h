@@ -2,7 +2,7 @@
 #define MENUS_H
 
 typedef struct{
-    int niveau;        // 1 à 4
+    int niveau;        // 1 à 4 : scénarios normaux, 5 à 10 : scénarios d'erreurs
     float vitesse;     // ticks par seconde (0.5 à 10)
     int aleatoire;     // 1 = on génère un scénario aléatoire
     int affichage;     // 0 = mode sans affichage

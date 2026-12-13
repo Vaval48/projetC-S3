@@ -12,7 +12,7 @@ void generateurCarte(const char *dossier){
         return;
     }
 
-    int largeur = 20 + 4 * (rand() % 11); 
+    int largeur = 20 + 3 * (rand() % 14); // largeur % 3 == 2 : derniere colonne = allee 'v'
     int hauteur = 9 + rand() % 22;
 
     fprintf(fic, "%d %d\n", largeur, hauteur);

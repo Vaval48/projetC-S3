@@ -10,12 +10,19 @@ void configDefaut(Config * cfg){
     cfg->pauseTous = 0;
 }
 
+// niveaux 1 à 4 : scénarios normaux, niveaux 5 à 10 : scénarios volontairement invalides
 static const char * nomNiveau(int niveau){
     switch (niveau){
         case 1: return "Exemple";
         case 2: return "Petit";
         case 3: return "Moyen";
-        default: return "Grand";
+        case 4: return "Grand";
+        case 5: return "Erreur e1 fleche";
+        case 6: return "Erreur e2 reference";
+        case 7: return "Erreur e3 ligne";
+        case 8: return "Erreur e4 etagere";
+        case 9: return "Erreur e5 robot/mur";
+        default: return "Erreur e6 dimensions";
     }
 }
 
@@ -24,7 +31,13 @@ const char * dossierNiveau(int niveau){
         case 1: return "scenarios/01_exemple";
         case 2: return "scenarios/02_petit";
         case 3: return "scenarios/03_moyen";
-        default: return "scenarios/04_grand";
+        case 4: return "scenarios/04_grand";
+        case 5: return "scenarios/erreurs/e1_fleche_incoherente";
+        case 6: return "scenarios/erreurs/e2_reference_inconnue";
+        case 7: return "scenarios/erreurs/e3_ligne_mal_formee";
+        case 8: return "scenarios/erreurs/e4_produit_hors_etagere";
+        case 9: return "scenarios/erreurs/e5_robot_sur_mur";
+        default: return "scenarios/erreurs/e6_dimensions_fausses";
     }
 }
 
@@ -73,7 +86,11 @@ static void afficherMenu(Config * cfg){
 static void choisirNiveau(Config * cfg){
     int n = 0;
     printf("\n [1] Exemple   [2] Petit   [3] Moyen   [4] Grand\n");
-    while (n < 1 || n > 4){
+    printf(" Scenarios d'erreurs :\n");
+    printf(" [5] e1 fleche incoherente      [6] e2 reference inconnue\n");
+    printf(" [7] e3 ligne mal formee        [8] e4 produit hors etagere\n");
+    printf(" [9] e5 robot sur un mur        [10] e6 dimensions fausses\n");
+    while (n < 1 || n > 10){
         printf(" Numero du niveau : ");
         if (scanf("%d", &n) != 1){
             viderSaisie();
