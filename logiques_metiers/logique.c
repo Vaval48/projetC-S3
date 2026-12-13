@@ -336,8 +336,14 @@ Produit * rechercherProduitReference(Produit * liste, const char * ref){
     return NULL;
 }
 
+// Un robot lourd n'avance qu'une fois tous les 2 ticks (ticks pairs). Calculé à partir du tick,
+// donc rien à mémoriser : le retour en arrière de l'historique fonctionne sans changement.
+static int peutAvancerCeTick(const Robot * r, int tick){
+    return r->type != LOURD || tick % 2 == 0;
+}
+
 void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produits,
-                      int longueurCarte, int largeurCarte){
+                      int longueurCarte, int largeurCarte, int tick){
     for (Robot * r = listeRobots; r != NULL; r = r->suivant){
         // robot hors carte : on ne lit rien
         if (r->x < 0 || r->x >= longueurCarte || r->y < 0 || r->y >= largeurCarte){
@@ -345,6 +351,10 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
         }
         // en panne ou en train de charger : il ne bouge pas
         if (r->etat == EN_PANNE || r->etat == EN_CHARGE){
+            continue;
+        }
+        // robot lourd : il ne bouge pas un tick sur deux
+        if (!peutAvancerCeTick(r, tick)){
             continue;
         }
 
@@ -479,7 +489,8 @@ void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produit
         if (nx == r->x && ny == r->y + 1 && nx >= 0 && nx < longueurCarte && ny < largeurCarte
             && carte[indiceCarte(nx, ny, longueurCarte)] == 'P'){
             for (Robot * q = listeRobots; q != NULL; q = q->suivant){
-                if (q != r && q->x == nx && q->y == ny && q->etat != EN_PANNE && q->etat != EN_CHARGE){
+                if (q != r && q->x == nx && q->y == ny && q->etat != EN_PANNE && q->etat != EN_CHARGE
+                    && peutAvancerCeTick(q, tick)){
                     q->x = r->x;                         // il remonte sur la case que je quitte
                     q->y = r->y;
                     q->batterie -= consoParCase(q->type);
@@ -675,22 +686,89 @@ int toutesCommandesTerminees(Commande *commandes) {
     return 1;
 }
 
-// affiche la carte et les robots du tick (c'était le bloc d'affichage de la boucle)
-void afficherTick(const char * carteOrigine, char * copie, Robot * robots, Produit * produits,
-                  int longueurCarte, int largeurCarte, int tick){
+static const char * nomEtatRobot(ETAT_ROBOT e){
+    switch (e){
+        case LIBRE:       return "libre";
+        case EN_MISSION:  return "en mission";
+        case EN_LIVRAISON:return "livraison";
+        case EN_ATTENTE:  return "attente";
+        case EN_CHARGE:   return "en charge";
+        case EN_PANNE:    return "PANNE";
+        default:          return "?";
+    }
+}
+
+// Résumé affiché sous la carte : commandes, robots par état, stations de charge.
+static void afficherResume(const char * carte, Robot * robots, Commande * commandes,
+                           int longueurCarte, int largeurCarte){
+    int aVenir = 0, enAttente = 0, enCours = 0, terminees = 0, refusees = 0;
+    for (Commande * c = commandes; c != NULL; c = c->suivant){
+        switch (c->etat){
+            case A_VENIR:             aVenir++;    break;
+            case EN_ATTENTE_COMMANDE: enAttente++; break;
+            case EN_PREPARATION:      enCours++;   break;
+            case REFUSEE:             refusees++;  break;
+            default:                  terminees++; break;   // TERMINEE ou EN_RETARD
+        }
+    }
+    printf("Commandes : a venir %d | en attente %d | en cours %d | terminees %d | refusees %d\n",
+           aVenir, enAttente, enCours, terminees, refusees);
+
+    int parEtat[6] = {0};
+    for (Robot * r = robots; r != NULL; r = r->suivant){
+        if ((int) r->etat >= 0 && (int) r->etat < 6){
+            parEtat[r->etat]++;
+        }
+    }
+    printf("Robots    : libre %d | en mission %d | livraison %d | attente %d | en charge %d | en panne %d\n",
+           parEtat[LIBRE], parEtat[EN_MISSION], parEtat[EN_LIVRAISON],
+           parEtat[EN_ATTENTE], parEtat[EN_CHARGE], parEtat[EN_PANNE]);
+
+    // stations de charge, numérotées C1, C2... dans l'ordre de lecture de la carte
+    printf("Stations de charge :");
+    int numero = 0;
+    for (int y = 0; y < largeurCarte; y++){
+        for (int x = 0; x < longueurCarte; x++){
+            if (carte[indiceCarte(x, y, longueurCarte)] != 'C'){
+                continue;
+            }
+            numero++;
+            Robot * dedans = NULL;
+            for (Robot * r = robots; r != NULL; r = r->suivant){
+                if (r->x == x && r->y == y){
+                    dedans = r;
+                }
+            }
+            if (dedans != NULL){
+                printf(" C%d(%d,%d) %s %.0f%% |", numero, x, y, dedans->id, dedans->batterie);
+            } else {
+                printf(" C%d(%d,%d) libre |", numero, x, y);
+            }
+        }
+    }
+    printf("\n\n");
+}
+
+// affiche la carte, le résumé et les robots du tick
+void afficherTick(const char * carteOrigine, char * copie, Robot * robots, Commande * commandes,
+                  Produit * produits, int longueurCarte, int largeurCarte, int tick){
     memcpy(copie, carteOrigine, longueurCarte * largeurCarte);
     ajoutDesRobotsCarte(copie, robots, longueurCarte, largeurCarte);
 
     system("clear");
     printf("Tick %d\n", tick);
     affichageCarte(copie, longueurCarte, largeurCarte);
+    afficherResume(carteOrigine, robots, commandes, longueurCarte, largeurCarte);
 
     for (Robot * r = robots; r != NULL; r = r->suivant){
-        printf("robot %s (%d,%d) etat=%d batterie=%.1f%% poids=%.2f kg ligne=%s",
-               r->id, r->x, r->y, r->etat, r->batterie, r->charge,
-               r->ligne ? r->ligne->produit : "aucune");
-
+        printf("%s %-8s (%2d,%2d) %-10s bat=%5.1f%% charge=%5.2f kg",
+               r->id, r->type == LEGER ? "leger" : (r->type == STANDARD ? "standard" : "lourd"),
+               r->x, r->y, nomEtatRobot(r->etat), r->batterie, r->charge);
+        if (r->commande != NULL){
+            printf(" | commande %d", r->commande->id);
+        }
         if (r->ligne){
+            printf(" | prend %s x%d", r->ligne->produit, r->ligne->quantite);
             Produit * p = rechercherProduitReference(produits, r->ligne->produit);
             if (p){
                 printf(" -> etagere (%d,%d)", p->Xetagere, p->Yetagere);
@@ -710,7 +788,7 @@ int pauseSimulation(Historique * h, const char * carteOrigine, char * copie, Rob
     char touche;
 
     while (1){
-        afficherTick(carteOrigine, copie, robots, produits, longueurCarte, largeurCarte, h->courant->tick);
+        afficherTick(carteOrigine, copie, robots, commandes, produits, longueurCarte, largeurCarte, h->courant->tick);
         printf("PAUSE - ticks memorises : %d a %d\n", h->debut->tick, h->fin->tick);
         printf("[a] tick precedent   [d] tick suivant   [c] continuer   [m] menu\n");
         printf("> ");
@@ -766,7 +844,7 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
                 historiqueAjouter(&historique, tick, ticksDepuisPanne, robots, commandes, produits);
             }
 
-            afficherTick(carteOrigine, copie, robots, produits, longueurCarte, largeurCarte, tick);
+            afficherTick(carteOrigine, copie, robots, commandes, produits, longueurCarte, largeurCarte, tick);
 
             if (pauseSuivante || (pauseTous > 0 && tick % pauseTous == 0)) {
                 int action = pauseSimulation(&historique, carteOrigine, copie, robots, commandes,
@@ -784,7 +862,7 @@ void simulationRobots(const char *carteOrigine, Robot *robots, Commande *command
         }
 
         verifierMissionsRealisables(robots, carteOrigine, produits, longueurCarte, largeurCarte, tick);
-        deplacementRobot(carteOrigine, robots, produits, longueurCarte, largeurCarte);
+        deplacementRobot(carteOrigine, robots, produits, longueurCarte, largeurCarte, tick);
         gestionBatterie(robots, carteOrigine, longueurCarte);
 
         for (Robot *r = robots; r != NULL; r = r->suivant) {

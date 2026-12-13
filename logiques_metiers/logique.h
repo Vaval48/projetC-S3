@@ -7,7 +7,7 @@
 
 char * ajoutDesRobotsCarte(char * carte, Robot * listeRobots, int longueurCarte, int largeurCarte);
 Produit * rechercherProduitReference(Produit * liste, const char * ref);
-void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produits, int longueurCarte, int largeurCarte);
+void deplacementRobot(const char * carte, Robot * listeRobots, Produit * produits, int longueurCarte, int largeurCarte, int tick);
 int estAdjacent(int x, int y, int ex, int ey);
 int capaciteRobot(TYPE_ROBOT t);
 void traiterMission(Robot * r, Produit * produits, int tick);
